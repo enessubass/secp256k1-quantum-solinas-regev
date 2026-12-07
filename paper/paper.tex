@@ -1,0 +1,1104 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==============================================================================
+% Packages (Standard TeX Live / Overleaf / IACR ePrint compatible)
+% ==============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,patterns,calc}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=teal!70!black,urlcolor=blue!60!black]{hyperref}
+
+% ==============================================================================
+% Color Palette (Publication-Grade, Colorblind-Friendly)
+% ==============================================================================
+\definecolor{colSolinas}{HTML}{0072B2}
+\definecolor{colMont}{HTML}{D55E00}
+\definecolor{colRegev32}{HTML}{009E73}
+\definecolor{colRegev16}{HTML}{CC79A7}
+\definecolor{colEkera}{HTML}{E69F00}
+\definecolor{colDark}{HTML}{222222}
+\definecolor{colGrid}{HTML}{CCCCCC}
+
+% ==============================================================================
+% Theorem Environments
+% ==============================================================================
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+% ==============================================================================
+% Macros
+% ==============================================================================
+\newcommand{\Fp}{\mathbb{F}_p}
+\newcommand{\Zn}{\mathbb{Z}_n}
+\newcommand{\Zphi}{\mathbb{Z}[\phi]}
+\newcommand{\secp}{\texttt{secp256k1}}
+\newcommand{\AND}{\mathsf{AND}}
+\newcommand{\ANDdag}{\mathsf{AND}^\dagger}
+\newcommand{\CNOT}{\mathsf{CNOT}}
+\newcommand{\CCX}{\mathsf{CCX}}
+\newcommand{\CCZ}{\mathsf{CCZ}}
+\newcommand{\QROM}{\mathsf{QROM}}
+\newcommand{\MQh}{\mathrm{MQh}}
+\newcommand{\ket}[1]{\lvert #1 \rangle}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% ==============================================================================
+% Title & Author Block
+% ==============================================================================
+\title{\textbf{Bit-Level Verified Reversible Solinas Arithmetic, Hexagonal $\mu_6$-QROM, and Full 256-Bit Elliptic Curve Point Addition for Quantum Cryptanalysis of \texttt{secp256k1}:}\\[4pt]
+\large From Single-Key Shor to Multi-Target GLV-Solinas-Regev}
+
+\author{Enes Subas\\\small Independent Cryptography Researcher\\\small\url{https://github.com/enessubass/secp256k1-quantum-solinas-regev}}
+% Uncomment and fill in for camera-ready / de-anonymized ePrint version:
+% \author{First Author\thanks{Affiliation, \texttt{email@domain.org}} \and Second Author\thanks{Affiliation}}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+% ==============================================================================
+% Abstract
+% ==============================================================================
+\begin{abstract}
+Quantum resource estimates for breaking the elliptic curve discrete logarithm problem (ECDLP) on \secp{}---the curve underpinning Bitcoin and Ethereum---typically rely on asymptotic $c\cdot n^2$ extrapolations of generic Montgomery arithmetic and idealized look-up tables. In this work, we replace paper-level estimates with a bit-level synthesized, gate-by-gate verified, and OpenQASM-exported quantum cryptanalysis stack tailored specifically to \secp{}'s algebraic trio: its Crandall--Solinas prime $p = 2^{256}-2^{32}-977$, its 2D Gallant--Lambert--Vanstone (GLV) endomorphism $\phi \in \Zphi$, and its hexagonal $\mu_6$-symmetry.
+
+Our contributions span five concrete, independently verifiable engineering layers:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt,topsep=3pt]
+    \item \textbf{Bit-Level Garbage-Free 256-Bit Solinas Multiplication and Squaring:} Over Gidney's measurement-based $\AND$/$\ANDdag$ library, we synthesize full 256-bit \code{SOLINAS\_MODMUL\_256} ($266{,}168$ $\AND$, $1{,}792$ qubits, $T$-depth $135{,}854$) and symmetric \code{SOLINAS\_MODSQR\_256} ($135{,}605$ $\AND$, $1{,}534$ qubits, reaction depth $142{,}100$), verifying 128/128 boundary and random 256-bit inputs with zero ancilla garbage (\code{ancilla\_dirty == 0}). Against apples-to-apples generic 256-bit Montgomery circuits synthesized over the exact same library, \code{SOLINAS\_MODMUL\_256} reduces $\AND$/$\CCZ$ count by $32.53\%$ and $T$-depth by $48.48\%$, while \code{SOLINAS\_MODSQR\_256} achieves $49.05\%$ fewer $\AND$ gates than \code{SOLINAS\_MODMUL\_256}, and $48.62\%$ fewer $\AND$ gates with $64.37\%$ lower reaction depth than optimized decoupled-$\mathsf{REDC}$ \code{MONTGOMERY\_MODSQR\_256}.
+    \item \textbf{Full 256-Bit Reversible Jacobian Point Addition (\code{EC\_MIXED\_ADD\_JACOBIAN\_256}):} Exploiting direct-output uncomputation elimination on the inversion-free \code{madd-2007-bl} formula ($13\mathrm{M}+6\mathrm{S}$ instead of $14\mathrm{M}+8\mathrm{S}$), we synthesize the complete 256-bit reversible elliptic curve mixed-addition circuit ($5{,}120$ qubits, $4{,}292{,}204$ $\CCZ$, $21{,}622{,}196$ total gates, reaction depth $4{,}421{,}514$) and verify it via a 64-bit packed C11 bit-sliced simulator across 32/32 real \secp{} point pairs plus a 7-step consecutive $[k]G$ addition chain reaching $[65{,}944]G$ with \code{ancilla\_dirty == 0}. Compared to optimized and standard Montgomery Jacobian circuits, our Solinas+MODSQR circuit saves $36.23\%$--$42.88\%$ in $\CCZ$/$T$ count and $52.38\%$--$56.03\%$ in reaction depth.
+    \item \textbf{Hexagonal $\mu_6$ $\tau$-NAF Unary-Iteration QROM and the $\beta$-Multiplication Trade-Off:} We synthesize and exhaustively verify Babbush et al.\ sawtooth QROM circuits over all $2^a$ addresses. While the range-safe 22-entry $\mu_6$-coset QROM ($22$ $\AND$, $88\,T$) achieves a $5.73\times$ ($82.54\%$) $T$-reduction over a standard 128-entry 1D QROM, applying $\phi(P)=(\beta x \bmod p, y)$ coherently costs $266{,}168$ $\AND$; unfolding the $\phi$-orbit into a 66-entry $\pm 1$-coset QROM ($69$ $\AND$, $276\,T$) eliminates the entire $\beta$-multiplication for just $+47$ $\AND$ while still saving $45.24\%$ over 1D QROM.
+    \item \textbf{OpenQASM 2.0/3.0 Export and Zero-Discrepancy Parsing:} We export flat OpenQASM 2.0 (\code{solinas\_modmul\_w16.qasm}, \code{qrom\_mu6\_tau\_naf\_22.qasm}) and hierarchical OpenQASM 3.0 (\code{ec\_mixed\_add\_jacobian\_256.qasm}, $7.36\,\mathrm{MB}$, $99{,}069$ lines, $25$ reusable gate definitions) and parse all three back to exact primitive counts ($21{,}622{,}196$ gates with zero delta).
+    \item \textbf{256-Bit LLL/BKZ Recovery, Surface-Code Footprints, and Multi-Target Batching ($M = 1 \to 10^6$):} Integrating full 256-bit \secp{} lattice recovery experiments (14\,ms LLL at $b=32$, 711\,ms BKZ-20/24 at $b=16$, and an empirical BKZ-20 failure wall at $b=12$) into a Litinski/Gidney--Eker\aa{} surface-code model at $p_{\mathrm{phys}}\in\{10^{-3},10^{-4}\}$, we show that single-key affine Solinas+$\mu_6$ Shor breaks \secp{} in $55.66\,\mathrm{min}$ ($6.73\mathrm{M}$ qubits at $10^{-3}$; $1.28\mathrm{M}$ at $10^{-4}$), while parallel 2D GLV-Solinas-Regev cuts single-run coherence time to $5.18$--$7.12\,\mathrm{min}$ with $2.41\times$--$2.76\times$ fewer physical qubits than 1D Regev. In the multi-target batch regime ($M=10^6$ keys), Solinas+$\mu_6$ Shor reaches $8.81\,\MQh/\mathrm{key}$ at $10^{-3}$ ($2.07\,\MQh/\mathrm{key}$ at $10^{-4}$), whereas GLV-Solinas-Regev achieves $9.51\times$--$32.71\times$ spacetime amortization, reaching $8.15\,\mathrm{min/key}$ ($55.3\,\mathrm{min}$ coherence at $b=32$).
+\end{enumerate}
+\end{abstract}
+
+\noindent\textbf{Keywords:} \secp{}, Quantum ECDLP, Reversible Circuit Synthesis, Solinas Prime, Gidney Temporary Logical-AND, Unary-Iteration QROM, GLV Endomorphism, Regev / Eker\aa--G\"artner Algorithm, Surface Code, OpenQASM 3.0.
+
+% ==============================================================================
+% Section 1: Introduction
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+The elliptic curve \secp{} ($y^2 = x^3 + 7$ over $\Fp$ with $p = 2^{256} - 2^{32} - 977$)~\cite{SEC2} secures digital signatures across Bitcoin, Ethereum, and numerous decentralized protocols. Classically, the elliptic curve discrete logarithm problem (ECDLP) on \secp{} resists all known attacks beyond roughly $2^{127}$ group operations even after exploiting the curve's sixfold $\mu_6$ equivalence classes~\cite{GLV2001}. On a fault-tolerant quantum computer (FTQC), however, Shor's algorithm~\cite{Shor1994,Shor1997} solves ECDLP in polynomial time. Concrete quantum resource estimates initiated by Proos and Zalka~\cite{ProosZalka2003} and refined by Roetteler et al.~\cite{Roetteler2017} and H\"aner et al.~\cite{Haner2020} established windowed affine reversible point-addition circuits requiring $2{,}124$ logical qubits and roughly $10^{10}$ Toffoli gates for generic 256-bit curves.
+
+In parallel, a major algorithmic wave initiated by Eker\aa~\cite{Ekera2020}, Regev~\cite{Regev2025}, Ragavan and Vaikuntanathan~\cite{RagavanVaikuntanathan2024}, and Eker\aa{} and G\"artner~\cite{EkeraGartner2024} demonstrated that multidimensional phase estimation coupled with classical lattice reduction (LLL/BKZ) can trade a single deep quantum execution for $m$ shallower runs---reducing circuit depth by an order of magnitude at the expense of additional runs or parallel quantum units. At the same time, Banegas and Bernstein~\cite{BanegasBernstein2017} and Jaques and Schanck~\cite{JaquesSchanck2019} highlighted that real-world adversaries often target large batches of $M \gg 1$ public keys simultaneously rather than a single isolated key.
+
+Despite these advances, two critical gaps remain in the concrete cryptanalysis of \secp{}:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{Absence of Bit-Level Synthesized and Verified 256-Bit Circuits:} Most curve-specific quantum optimizations estimate the impact of Solinas primes, modular squaring, or QROM compression via asymptotic formulas ($c\cdot n^2$). Such back-of-the-envelope calculations routinely miss constant-factor carry/uncomputation overheads, mask ancillas, classical-constant optimizations in Montgomery baselines, and the hidden cost of coherent endomorphism application ($\beta x \bmod p$). No prior work has synthesized, bit-level simulated, verified as strictly garbage-free (\code{ancilla\_dirty == 0}), and exported to standard OpenQASM 3.0 a complete 256-bit reversible elliptic curve point-addition circuit for \secp{}.
+    \item \textbf{Lack of End-to-End Surface-Code and Multi-Target Evaluation of GLV-Solinas-Regev:} It has remained unquantified how \secp{}'s Solinas prime, 2D GLV endomorphism, and $\mu_6$ symmetry compose under realistic rotated surface-code parameters~\cite{Litinski2019,GidneyEkera2021}---measuring physical qubits, code distance $d$, magic-state factory allocation, single-run coherence time, total wall-clock time, classical BKZ limits, and multi-target amortization ($M = 1 \to 10^6$).
+\end{enumerate}
+
+\subsection{Zero-Illusion Engineering Methodology}
+\label{sec:zero-illusion}
+
+We adopt a strict \emph{Zero-Illusion} methodology throughout this paper:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{Concrete Gate-List Synthesis:} Every arithmetic primitive, QROM table, and full 256-bit elliptic curve addition circuit is materialized as an explicit gate sequence over $\{\mathsf{X}, \CNOT, \CCX, \AND, \ANDdag\}$ in a 64-bit packed C11 buffer (\code{fast\_gate\_sim.c}). All uncomputation steps are explicitly emitted as exact reverse gate sequences rather than approximated by a $2\times$ multiplier.
+    \item \textbf{Strict Runtime Verification:} Every synthesized circuit is executed gate-by-gate via bit-sliced simulation on 128 boundary/random 256-bit field inputs, all $2^a$ QROM addresses, or 32 real \secp{} point pairs plus a 7-step consecutive $[k]G$ chain. The simulator asserts on every single gate that every $\AND$ targets a strictly zero qubit ($t = 0$), every $\ANDdag$ targets $t = c_1 \land c_2$, input registers remain untouched, and every ancilla qubit returns identically to $\ket{0}$ (\code{ancilla\_dirty == 0}).
+    \item \textbf{Apples-to-Apples Baselines and Honest Barriers:} Every Solinas circuit is compared against generic 256-bit Montgomery circuits (including decoupled-$\mathsf{REDC}$ optimized squaring) synthesized over the exact same Gidney-$\AND$ library with classical-constant $p$ optimizations enabled. Equally, we explicitly document every negative or limiting result: the Solinas-invariant affine GCD inversion bottleneck ($2\times 34n^2$ $\CCZ$), the $\beta$-multiplication trap in $\mu_6$-QROM, the pigeonhole lower bound $\sum_i b_i \ge 256$ in Regev-type ECDLP, and the empirical classical BKZ-20 failure wall at $b = 12$.
+\end{itemize}
+
+\subsection{Related Work}
+\label{sec:related}
+
+Concrete quantum circuits for elliptic curve discrete logarithms began with Proos and Zalka~\cite{ProosZalka2003} and reached full $256$-bit gate-level maturity in Roetteler et al.~\cite{Roetteler2017} ($2{,}330$ logical qubits, $1.26\times 10^{11}$ Toffoli gates using unwindowed affine addition) and H\"aner et al.~\cite{Haner2020} ($2{,}124$ logical qubits, $1.79\times 10^{10}$--$3.18\times 10^{10}$ Toffoli gates via $w$-bit windowed QROM lookups and Montgomery arithmetic). Both works treat the prime modulus $p$ as a generic integer, paying full interleaved Montgomery reductions inside every multiplication and relying on reversible extended-GCD modular inversions inside affine point addition.
+
+On the algorithmic side, Eker\aa~\cite{Ekera2020} introduced serial short-exponent trade-offs requiring $m \approx 9$--$10$ shallower runs coupled with low-dimensional LLL post-processing, while Regev~\cite{Regev2025} broke the $O(n^3)$ gate barrier for integer factoring via multidimensional phase estimation over small primes, subsequently space-optimized by Ragavan and Vaikuntanathan~\cite{RagavanVaikuntanathan2024} and generalized to discrete logarithms by Eker\aa{} and G\"artner~\cite{EkeraGartner2024}. At the fault-tolerant physical layer, Gidney~\cite{Gidney2018}, Gidney and Fowler~\cite{GidneyFowler2019}, Litinski~\cite{Litinski2019,Litinski2019Magic}, Gidney and Eker\aa~\cite{GidneyEkera2021}, and Gouzien and Sangouard~\cite{GouzienSangouard2021} established surface-code lattice surgery and catalyzed $\CCZ$ factory models, while Banegas and Bernstein~\cite{BanegasBernstein2017} and Jaques and Schanck~\cite{JaquesSchanck2019} framed multi-target batch attacks. Our work bridges all three threads for \secp{}: we provide concrete, bit-level garbage-free synthesized 256-bit Solinas arithmetic and full Jacobian point-addition circuits, export them to OpenQASM~3.0, and map single-key and multi-target GLV-Solinas-Regev onto rotated surface codes.
+
+\subsection{Summary of Contributions and Paper Organization}
+
+Section~\ref{sec:prelim} establishes \secp{}'s algebraic identities, our reversible gate cost models, and the C11 bit-sliced verification engine. Section~\ref{sec:solinas-arith} presents our bit-level reversible 256-bit Solinas modular multiplication (\code{SOLINAS\_MODMUL\_256}) and symmetric squaring (\code{SOLINAS\_MODSQR\_256}) circuits, proving non-negativity and single-conditional-subtraction bounds and benchmarking them against generic Montgomery equivalents. Section~\ref{sec:ec-add} constructs the complete 256-bit reversible mixed Jacobian point-addition circuit (\code{EC\_MIXED\_ADD\_JACOBIAN\_256}, $21{,}622{,}196$ gates, $5{,}120$ qubits) using direct-output uncomputation elimination on \code{madd-2007-bl}, along with its controlled variant and 7-step $[k]G$ verification chain. Section~\ref{sec:qrom} synthesizes and verifies five $\mu_6$/$\pm 1$/1D Unary-Iteration QROM circuits and proves the $\beta$-multiplication elimination rule. Section~\ref{sec:qasm} details our OpenQASM 2.0/3.0 export and zero-discrepancy recursive parser. Section~\ref{sec:regev-lattice} presents our 2D GLV-Solinas-Regev/Eker\aa--G\"artner design and full 256-bit \secp{} LLL/BKZ recovery experiments. Section~\ref{sec:surface-code} computes single-key surface-code physical footprints at $p_{\mathrm{phys}} \in \{10^{-3}, 10^{-4}\}$ across both $\CCZ$ and 15-to-1 $T$ factories. Section~\ref{sec:batch} extends the analysis to multi-target batch attacks for $M = 1 \to 10^6$ public keys. Section~\ref{sec:conclusion} summarizes honest engineering limits and architectural recommendations, and Appendix~\ref{app:artifact} documents the standalone MIT-licensed reproducibility artifact.
+
+% ==============================================================================
+% Section 2: Algebraic Preliminaries and Reversible Gate Models
+% ==============================================================================
+\section{Algebraic Structure of \texttt{secp256k1} and Gate Cost Models}
+\label{sec:prelim}
+
+\subsection{The Algebraic Trio of \texttt{secp256k1}}
+\label{sec:algebra}
+
+The elliptic curve \secp{} is defined by the short Weierstrass equation $E/\Fp : y^2 = x^3 + 7$ (so $a = 0$, $b = 7$, $j$-invariant $0$) with prime group order $n = \lvert E(\Fp)\rvert \approx 2^{256} - 4.32\times 10^{38}$ and generator $G$~\cite{SEC2}. Three algebraic properties make \secp{} uniquely amenable to specialized quantum circuit synthesis:
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=3pt]
+    \item \textbf{Crandall--Solinas Prime Modulus~\cite{Solinas1999}:}
+    \begin{equation}
+        p = 2^{256} - 2^{32} - 977 = 2^{256} - C, \qquad C = 2^{32} + 977.
+        \label{eq:solinas-p}
+    \end{equation}
+    In 256-bit binary representation, $p$ has Hamming weight $250$---only \textbf{6 zero bits}. Because $977$ admits the unique signed Non-Adjacent Form (NAF) $977 = 2^{10} - 2^5 - 2^4 + 1$, reduction modulo $p$ obeys the exact 5-term sparse folding identity
+    \begin{equation}
+        2^{256} \equiv 2^{32} + 2^{10} - 2^5 - 2^4 + 1 \pmod{p}.
+        \label{eq:solinas-fold}
+    \end{equation}
+    Every 512-bit product $X = X_{\mathrm{lo}} + 2^{256} X_{\mathrm{hi}}$ folds into $\Fp$ using only sparse bit-shifted additions and subtractions, avoiding the $O(n^2)$ interleaved quotient reductions required by Montgomery arithmetic~\cite{Montgomery1985}.
+
+    \item \textbf{2D GLV Endomorphism over $\Zphi$~\cite{GLV2001}:}
+    Since $p \equiv n \equiv 1 \pmod{3}$, there exist primitive cube roots of unity $\beta \in \Fp^*$ ($\beta^2 + \beta + 1 \equiv 0 \pmod{p}$) and $\lambda \in \Zn^*$ ($\lambda^2 + \lambda + 1 \equiv 0 \pmod{n}$) such that the efficiently computable endomorphism
+    \begin{equation}
+        \phi(x, y) = (\beta x \bmod p,\; y) = [\lambda](x, y)
+        \label{eq:glv-endo}
+    \end{equation}
+    embeds the Eisenstein ring $\Zphi$ into $\mathrm{End}(E)$. Using Babai rounding on the 2D GLV lattice $\{(v_1, v_2) \in \mathbb{Z}^2 : v_1 + v_2 \lambda \equiv 0 \pmod{n}\}$, any scalar $k \in \Zn$ decomposes as $k \equiv k_1 + k_2 \lambda \pmod{n}$ with $\max(\lvert k_1\rvert, \lvert k_2\rvert) \le 2^{128}$. Across 200 SHA-256-derived 256-bit scalars verified in SageMath~10.9, every decomposition satisfied $\lvert k_1\rvert, \lvert k_2\rvert < 2^{128}$ with maximum Euclidean norm ratio $\sqrt{k_1^2 + k_2^2}/n^{1/2} = 0.317625$.
+
+    \item \textbf{Hexagonal $\mu_6$-Symmetry and $\tau$-NAF Expansion~\cite{Solinas2000}:}
+    The six units $\mu_6 = \{\pm 1, \pm \phi, \pm \phi^2\} \subset \Zphi^*$ act on $E(\Fp)$ as $(x, y) \mapsto (\beta^r x \bmod p, \pm y \bmod p)$. Expanding scalars in base $\tau = 1 - \phi$ (norm $N(\tau) = 3$) with digit set $\{0\} \cup \mu_6$ yields a $\tau$-NAF representation forbidding adjacent non-zero digits. Across 200 SHA-256 256-bit scalars, we empirically measure mean $\tau$-NAF length $160.69$, mean non-zero weight $64.89$, and density $0.40381$ (matching the theoretical $2/5 = 0.40000$). While a fixed-depth quantum superposition circuit cannot skip zero digits dynamically, windowing $w_\tau = 4$ consecutive $\tau$-NAF digits yields $132$ distinct non-zero window values that compress by an exact factor of $6.00\times$ under $\mu_6$ into \textbf{22 coset representatives} (or $2.00\times$ under $\pm 1$ into \textbf{66 cosets}). Similarly, 2D signed binary windowing ($w = 3$, 6 bits/window) compresses $63$ non-zero patterns into $19$ $\mu_6$-cosets ($3.316\times$ vs.\ raw, $1.684\times$ vs.\ 1D signed).
+\end{enumerate}
+
+\subsection{Reversible Gate Library, Cost Models, and C11 Bit-Sliced Engine}
+\label{sec:gate-models}
+
+Our synthesis framework (\code{ec\_reversible\_circuit.py} backed by \code{fast\_gate\_sim.c}) represents every reversible quantum circuit as an explicit array of 64-bit packed instructions over the five-gate set $\{\mathsf{X}, \CNOT, \CCX, \AND, \ANDdag\}$. Each instruction packs a 4-bit opcode and three 20-bit qubit indices into a single \code{uint64\_t}, enabling synthesis and verification of 50-million-gate circuits in seconds. We report exact gate counts under two standard fault-tolerant cost models:
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{Gidney (2018) Measurement-Based $\AND$/$\ANDdag$ Model~\cite{Gidney2018}:} The temporary logical-$\AND$ gate $\ket{c_1}\ket{c_2}\ket{0} \mapsto \ket{c_1}\ket{c_2}\ket{c_1 \land c_2}$ consumes exactly $4\,T$ gates ($1\,\CCZ$ state, $T$-depth $1$, reaction depth $1$). Its measurement-based uncomputation $\ANDdag : \ket{c_1}\ket{c_2}\ket{c_1 \land c_2} \mapsto \ket{c_1}\ket{c_2}\ket{0}$ performs an $X$-basis measurement and a classically conditioned $\mathsf{CZ}$ correction, consuming \textbf{$0\,T$ gates ($0\,\CCZ$, $T$-depth $0$)} while contributing $1$ classical feed-forward step to \emph{reaction depth}.
+    \item \textbf{Standard Clifford+$T$ Model:} For comparability with legacy estimates~\cite{Roetteler2017,Haner2020}, every 3-qubit gate ($\CCX$, $\AND$, $\ANDdag$) is counted as $7\,T$ without measurement-based uncomputation.
+\end{itemize}
+
+\begin{definition}[Garbage-Free Reversible Synthesis and Exact DAG Depths]
+\label{def:garbage-free}
+A reversible circuit $U$ acting on input registers $I$, output registers $O$, and ancilla registers $A$ is \emph{garbage-free} (\code{ancilla\_dirty == 0}) if, for every computational basis input $x \in \mathcal{D}$, $U\ket{x}_I\ket{0}_O\ket{0}_A = \ket{x}_I\ket{f(x)}_O\ket{0}_A$, and moreover every $\AND(c_1,c_2,t)$ gate encounters $t = 0$ and every $\ANDdag(c_1,c_2,t)$ gate encounters $t = c_1 \land c_2$ prior to execution. Our C11 metric engine computes exact ASAP critical-path DAG depths across all qubits: \code{gidney\_T\_depth} increments by $1$ on $\AND$ (and $2$ on $\CCX$), \code{reaction\_depth} increments by $1$ on $\AND$, $\ANDdag$, and $\CCX$, and \code{total\_gate\_depth} counts all primitive layers.
+\end{definition}
+
+All bit-sliced simulations pack 64 independent 256-bit test vectors into \code{uint64\_t} words per qubit wire, executing 64-way bitwise logic per instruction and checking every $\AND$/$\ANDdag$ precondition across all 64 lanes simultaneously.
+
+% ==============================================================================
+% Section 3: Bit-Level Reversible 256-Bit Solinas Field Arithmetic
+% ==============================================================================
+\section{Bit-Level Reversible 256-Bit Solinas Field Arithmetic}
+\label{sec:solinas-arith}
+
+\subsection{Adders, Modular Addition/Doubling, and Signed-NAF $\times 977$}
+\label{sec:basic-blocks}
+
+We synthesize both the 1-ancilla Cuccaro ripple-carry adder~\cite{Cuccaro2004} (\code{ADD\_256\_Cuccaro}: $512\,\CCX$, $514$ qubits) and Gidney's temporary-$\AND$ adder~\cite{Gidney2018} (\code{ADD\_256\_Gidney}: $256\,\AND + 256\,\ANDdag = 1{,}024$ Gidney-$T$, $T$-depth $256$, $769$ qubits), together with their controlled counterparts \code{cADD\_256}. For adding or subtracting a known classical constant $K$ (such as $C = 2^{32}+977$ or $p$), our \code{ADD\_CONST} and \code{cADD\_CONST} routines wire the control qubit directly into carry propagation wherever bit $K_i = 1$, eliminating mask ancillas and costing at most $n$ $\AND$ gates ($4n\,T$).
+
+\paragraph{Modular Addition, Subtraction, and Half-Cost Doubling.}
+For $a, b \in [0, p)$ with $p = 2^{256} - C$, \code{MOD\_ADD\_P\_secp256k1} ($\ket{a}\ket{b} \mapsto \ket{a}\ket{(a+b)\bmod p}$) executes:
+(1) $(ov, b) \leftarrow a + b$;
+(2) $b \leftarrow b + C$ with carry-out XORed into $ov$ (since $a+b < 2p = 2^{257} - 2C$, overflow $ov = 1$ implies $b + C < 2^{256}$, so a second carry never occurs and $ov = 1 \iff a+b \ge p$);
+(3) controlled subtraction $\code{cSUB\_CONST}(\neg ov, b, C)$;
+(4) clean $ov$ via comparator $\code{CMP\_LT}(b, a, ov)$.
+Total cost: exactly $1{,}022\,\AND$ ($4{,}088$ Gidney-$T$) and $769$ qubits. Modular subtraction \code{MOD\_SUB\_secp256k1} uses the same $1{,}022\,\AND$ gates.
+
+For modular doubling $\ket{x} \mapsto \ket{2x \bmod p}$, we exploit the fact that $p$ is odd: after a cyclic 1-bit shift $(ov, x) \leftarrow 2x$, adding $C$ and conditionally subtracting $C$ produces $x_{\mathrm{final}} \equiv 2x - ov \cdot p \pmod{2^{256}}$. Because $2x$ is even and $p$ is odd, the least significant bit satisfies $x_{\mathrm{final}}[0] = ov$ identically! Cleaning $ov$ therefore requires a single $\CNOT(x[0], ov)$ ($0\,\AND$), cutting \code{MOD\_DOUBLE\_secp256k1} to just \textbf{$510\,\AND$ ($2{,}040$ Gidney-$T$, $513$ qubits)}---exactly half the cost of \code{MOD\_ADD}. Its exact dagger yields \code{MOD\_HALVE\_secp256k1} ($\ket{x} \mapsto \ket{x/2 \bmod p}$).
+
+\paragraph{Signed-NAF Constant Multiplication ($\times 977$).}
+Using $977 = 2^{10} - 2^5 - 2^4 + 1$, \code{MUL\_CONST\_977\_NAF\_256} ($\ket{x}\ket{0} \mapsto \ket{x}\ket{977x}$) computes $2^{10}x + x - 2^5 x - 2^4 x$ in three shifted Gidney add/sub operations. Because the intermediate sum $1025x < 2^{267}$ requires one top carry bit while the final product $977x < 2^{266}$ fits in 266 bits, the temporary 267th bit returns naturally to $0$ after subtracting $2^5 x$ and $2^4 x$, costing only $789\,\AND$ ($3{,}156$ Gidney-$T$, $790$ qubits).
+
+\subsection{Three-Stage 512$\to$256-Bit Reversible Solinas Reduction}
+\label{sec:solinas-reduce}
+
+\begin{theorem}[Correctness and Single-Subtraction Sufficiency of \code{SOLINAS\_REDUCE\_512\_TO\_256}]
+\label{thm:solinas-reduce}
+Let $X = X_{\mathrm{lo}} + 2^{256} X_{\mathrm{hi}} \in [0, 2^{512})$ be an arbitrary 512-bit integer. Define:
+\begin{align}
+    S_1 &= X_{\mathrm{lo}} + 2^{32} X_{\mathrm{hi}} + 2^{10} X_{\mathrm{hi}} + X_{\mathrm{hi}} - 2^5 X_{\mathrm{hi}} - 2^4 X_{\mathrm{hi}}, \label{eq:s1}\\
+    F   &= (2^{32} + 2^{10} + 1 - 2^5 - 2^4)\, S_{1,\mathrm{hi}}, \qquad S_{1,\mathrm{hi}} = \lfloor S_1 / 2^{256} \rfloor, \label{eq:F}\\
+    S_2 &= (S_1 \bmod 2^{256}) + F. \label{eq:s2}
+\end{align}
+Then: (i) every intermediate accumulator in~\eqref{eq:s1}--\eqref{eq:F} is strictly non-negative; (ii) $S_1 < 2^{289}$ so $S_{1,\mathrm{hi}}$ is at most $33$ bits and $F < 2^{66}$; (iii) $S_2 \equiv X \pmod{p}$ and $0 \le S_2 < 2^{256} + 2^{65} < 2p$, so a single conditional subtraction of $p$ yields the exact canonical residue $X \bmod p \in [0, p)$.
+\end{theorem}
+
+\begin{proof}
+Since $0 \le X_{\mathrm{lo}}, X_{\mathrm{hi}} \le 2^{256} - 1$ and $C = 2^{32} + 977$, performing the three positive additions $(2^{32} + 2^{10} + 1) X_{\mathrm{hi}}$ before the two subtractions $(2^5 + 2^4) X_{\mathrm{hi}} = 48 X_{\mathrm{hi}}$ guarantees every partial value is at least $(2^{32} + 2^{10} + 1 - 48) X_{\mathrm{hi}} = C X_{\mathrm{hi}} \ge 0$, with peak $X_{\mathrm{lo}} + (2^{32} + 1025) X_{\mathrm{hi}} < 2^{288} + 1026\cdot 2^{256} < 2^{289}$. Hence $S_{1,\mathrm{hi}} \le C = 2^{32} + 977 < 2^{33}$, which fits in 33 bits. Likewise, $F = C \cdot S_{1,\mathrm{hi}} \le C^2 = (2^{32} + 977)^2 < 2^{64} + 2^{43} < 2^{65} < 2^{66}$ (with peak $(2^{32}+1025) S_{1,\mathrm{hi}} < 2^{66}$), and again executing positive terms before negative terms prevents underflow. Finally,
+\[
+    S_2 \le (2^{256} - 1) + C^2 < 2^{256} + 2^{65} < 2(2^{256} - C) = 2p,
+\]
+because $2^{65} + 2C < 2^{256}$. Thus $S_2 \in [0, 2p)$, and adding $C$ with carry-out into the overflow flag $ov$ (already holding the carry from $(S_1 \bmod 2^{256}) + F$) sets $ov = 1 \iff S_2 \ge p$, after which $\code{cSUB\_CONST}(\neg ov, S_1[0..255], C)$ leaves $X \bmod p$ in $S_1[0..255]$. Copying into \code{out256} via 256 $\CNOT$ gates and appending the exact dagger of stages (1)--(3) cleans every ancilla to $\ket{0}$.
+\end{proof}
+
+Standalone \code{SOLINAS\_REDUCE\_512\_TO\_256} (preserving its 512-bit input) uses $4{,}792\,\AND$ ($19{,}168$ Gidney-$T$, $1{,}380$ qubits). Crucially, inside \code{SOLINAS\_MODMUL\_256} and \code{SOLINAS\_MODSQR\_256}, the 512-bit product register $P[0..511]$ is itself an internal ancilla; we therefore fold directly \emph{in-place} onto $S_1 = P[0..255] \Vert \code{top33}$ (setting \code{modify\_lo\_in\_place=True}), saving $256$ ancilla qubits and $512\,\CNOT$ gates before the dagger restores $P$ and uncomputes it cleanly to $\ket{0}$.
+
+\subsection{Symmetric Modular Squaring (\code{SOLINAS\_MODSQR\_256}) vs.\ Montgomery}
+\label{sec:modsqr}
+
+Elliptic curve formulas contain a high ratio of squarings to multiplications. In a reversible circuit, squaring cannot naively call $\code{MODMUL}(a, a, \code{out})$ without allocating a 256-qubit copy of $a$ and paying full $4n^2$ multiplication cost. Instead, we synthesize a dedicated symmetric squarer exploiting
+\begin{equation}
+    a^2 = \sum_{i=0}^{255} a_i\, 2^{2i} \;+\; 2 \sum_{0 \le i < j \le 255} a_i a_j\, 2^{i+j}.
+    \label{eq:sym-sqr}
+\end{equation}
+
+\begin{proposition}[Carry-Bit Cleanliness in Reversible Symmetric Squaring]
+\label{prop:sqr-carry}
+In the cross-term accumulation loop of \code{SOLINAS\_MODSQR\_256} over $P[0..511]$, initializing $P[2..256] \leftarrow a_0 \cdot a[1..255]$ via 255 pure $\AND$ gates and then for $i = 1, \dots, 254$ adding $a_i \cdot a[i+1..255]$ into slice $P[2i+2..256+i]$ with carry-out wire $P[257+i]$ preserves the precondition that $P[257+i] = 0$ prior to iteration $i$.
+\end{proposition}
+
+\begin{proof}
+Prior to iteration $i \ge 1$, the value accumulated in $P$ is
+\[
+    S_{<i} = 2 \sum_{u=0}^{i-1} \sum_{j=u+1}^{255} a_u a_j 2^{u+j} \le 2 \sum_{u=0}^{i-1} 2^u (2^{256} - 2^{u+1}) < 2 \cdot 2^i \cdot 2^{256} = 2^{257+i}.
+\]
+Hence every bit $P[k]$ with $k \ge 257+i$ is strictly zero before iteration $i$, guaranteeing that $P[257+i]$ is a fresh zero target for the carry-out of the $(255-i)$-bit controlled addition. After all cross terms are accumulated, $P[0] = 0$ so $a_0$ is XORed via a single $\CNOT(a_0, P[0])$, and the remaining 255 diagonal bits $a[1..255]$ are added at even indices $P[2,4,\dots,510]$ by a sparse even-index Gidney adder (\code{add\_even\_sparse\_255\_510}), followed by in-place Solinas reduction and full dagger uncomputation.
+\end{proof}
+
+To guarantee a strictly apples-to-apples baseline, we also synthesize an optimized generic 256-bit Montgomery squarer (\code{MONTGOMERY\_MODSQR\_256}) combining the exact same 512-bit symmetric squarer with a decoupled Montgomery reduction $\mathsf{REDC}(X_{\mathrm{lo}} + 2^{256} X_{\mathrm{hi}})$: iterating $q_i \leftarrow T[0];\; T \leftarrow (T + q_i p)/2$ on a 258-bit circular buffer initialized to $X_{\mathrm{lo}}$, then adding $X_{\mathrm{hi}}$ (since $T \le p$ and $X_{\mathrm{hi}} = \lfloor a^2/2^{256}\rfloor \le p-2$, $T + X_{\mathrm{hi}} < 2p$ requires only one conditional subtraction of $p$).
+
+\begin{table}[t]
+\centering
+\caption{Exact bit-level gate counts and depths of synthesized 256-bit reversible arithmetic blocks over Gidney's $\AND$/$\ANDdag$ library. Every block was simulated gate-by-gate across 128 boundary and random 256-bit inputs with 100\% correctness and \code{ancilla\_dirty == 0}. Generic Montgomery uses the dense 256-bit prime \code{BrainpoolP256r1}; Montgomery on \secp{}'s $p$ yields identical $\AND$/$\CCZ$ and depths ($394{,}494\,\AND$, $T$-depth $263{,}679$).}
+\label{tab:arith-blocks}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Synthesized 256-Bit Block & Qubits (Anc) & $\mathsf{X}$ & $\CNOT$ & $\AND$ ($=\CCZ$) & Total Gates & Gidney-$T$ & Std-$T$ & $T$-Depth & React.\ Depth \\
+\midrule
+\code{ADD\_256\_Cuccaro}~\cite{Cuccaro2004} & 514 (1) & 0 & 1,025 & 512$^\dagger$ & 1,537 & 2,048 & 3,584 & 1,024 & 512 \\
+\code{ADD\_256\_Gidney}~\cite{Gidney2018}   & 769 (256) & 0 & 1,532 & 256 & 2,044 & 1,024 & 3,584 & 256 & 512 \\
+\code{cADD\_256\_Cuccaro}                   & 771 (257) & 0 & 1,025 & 768$^\dagger$ & 2,049 & 3,072 & 7,168 & 1,025 & 514 \\
+\code{cADD\_256\_Gidney}                    & 1,026 (512) & 0 & 1,532 & 512 & 2,556 & 2,048 & 7,168 & 257 & 514 \\
+\code{MOD\_ADD\_secp256k1}                  & 769 (257) & 545 & 4,143 & 1,022 & 6,732 & 4,088 & 14,308 & 1,022 & 2,044 \\
+\code{MOD\_SUB\_secp256k1}                  & 769 (257) & 1,569 & 3,631 & 1,022 & 7,244 & 4,088 & 14,308 & 1,022 & 2,044 \\
+\code{MOD\_DOUBLE\_secp256k1}               & 513 (257) & 33 & 1,849 & 510 & 2,902 & 2,040 & 7,140 & 510 & 1,020 \\
+\code{MUL\_CONST\_977\_NAF\_256}            & 790 (268) & 1,050 & 4,873 & 789 & 7,501 & 3,156 & 11,046 & 789 & 1,578 \\
+\code{SOLINAS\_REDUCE\_512\_TO\_256}        & 1,380 (612) & 2,834 & 21,466 & 4,792 & 33,884 & 19,168 & 67,088 & 4,783 & 9,566 \\
+\midrule
+\textbf{\code{SOLINAS\_MODSQR\_256}}        & \textbf{1,534} (1,022) & 2,834 & \textbf{411,104} & \textbf{135,605} & \textbf{685,148} & \textbf{542,420} & 1,898,470 & \textbf{71,081} & \textbf{142,100} \\
+\textbf{\code{SOLINAS\_MODMUL\_256}}        & \textbf{1,792} (1,024) & 2,834 & \textbf{802,274} & \textbf{266,168} & \textbf{1,337,444} & \textbf{1,064,672} & 3,726,352 & \textbf{135,854} & \textbf{271,704} \\
+\code{MONTGOMERY\_MODSQR\_256} (Opt.\ REDC) & 1,797 (1,285) & 2,310 & 988,678 & 263,933 & 1,518,854 & 1,055,732 & 3,695,062 & 199,418 & 398,832 \\
+\code{MONTGOMERY\_MODMUL\_256} (Generic)    & 1,796 (1,028) & 2,310 & 1,376,782 & 394,494 & 2,168,080 & 1,577,976 & 5,522,916 & 263,679 & 527,358 \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\raggedright\scriptsize $^\dagger$Cuccaro adders use $512\,\CCX$ (plus $256\,\AND$ for \code{cADD\_256\_Cuccaro}); all other blocks use exclusively $\AND$/$\ANDdag$ ($\CCX = 0$, $\ANDdag = \AND$).
+\end{table}
+
+\paragraph{Honest Apples-to-Apples Gains (Table~\ref{tab:arith-blocks}).}
+Because our Montgomery baseline exploits classical-constant $p$ ($\code{cADD\_CONST} = n\,\AND$ per step), its inner loop costs $3n\,\AND$ per bit ($6n^2 \approx 394{,}494\,\AND$ forward+reverse), whereas \code{SOLINAS\_MODMUL\_256} performs no reduction inside the inner loop ($2n\,\AND$ per bit, $4n^2 + O(n) = 266{,}168\,\AND$). Consequently, our exact bit-level measured advantage is \textbf{$32.53\%$ fewer $\AND$/$\CCZ$/$T$ gates}, \textbf{$48.48\%$ lower $T$-depth and reaction depth}, and \textbf{$38.31\%$ fewer total gates} ($1.337\mathrm{M}$ vs.\ $2.168\mathrm{M}$). (In a quantum-modulus model where $p$ is held in a quantum register~\cite{Haner2020}, Montgomery requires $4n^2$ forward $\AND$ gates, inflating the theoretical gap to $47.66\%$; for fixed-curve cryptanalysis, $32.53\%$ $\CCZ$ and $48.48\%$ depth are the honest figures.)
+
+Even more strikingly, \code{SOLINAS\_MODSQR\_256} cuts $\AND$/$\CCZ$ count by \textbf{$49.05\%$} relative to \code{SOLINAS\_MODMUL\_256} ($135{,}605$ vs.\ $266{,}168$), and outperforms optimized decoupled-$\mathsf{REDC}$ \code{MONTGOMERY\_MODSQR\_256} by \textbf{$48.62\%$ in $\AND$/$\CCZ$ count}, \textbf{$64.37\%$ in reaction depth} ($142{,}100$ vs.\ $398{,}832$), \textbf{$54.89\%$ in total gates}, and $263$ fewer qubits ($1{,}534$ vs.\ $1{,}797$). Moreover, Solinas arithmetic operates directly in canonical $\Fp$ ($R = 1$), eliminating Montgomery domain conversions ($\times R, \times R^{-1}$) and removing the 256-qubit quotient buffer \code{q\_buf[256]} at the elliptic-curve register level.
+
+\subsection{Closed-Form Leading-Order Verification of Synthesized Counts}
+\label{sec:closed-form}
+
+To verify that our concrete gate counts contain no hidden synthesis artifacts, we compare the empirical Table~\ref{tab:arith-blocks} counts against closed-form analytical expressions for $n = 256$:
+\begin{align}
+    \#\AND(\code{SOLINAS\_MODMUL\_256}) &= 2\!\left(n + 2\sum_{i=1}^{n-1} n\right) + 4{,}792 - 512 \approx 4n^2 + 3{,}800 = 265{,}944 \;\;(\text{exact: } 266{,}168), \\
+    \#\AND(\code{SOLINAS\_MODSQR\_256}) &= 2\!\left((n-1) + 2\sum_{i=1}^{n-2}(n-1-i)\right) + O(n) \approx 2n^2 + 4{,}500 = 135{,}572 \;\;(\text{exact: } 135{,}605), \\
+    \#\AND(\code{MONT\_MODMUL\_256})    &= 2\!\left(n + \sum_{i=1}^{n-1} 2n + \sum_{i=0}^{n-1} n\right) + O(n) \approx 6n^2 + 1{,}300 = 394{,}516 \;\;(\text{exact: } 394{,}494), \\
+    \#\AND(\code{MONT\_MODSQR\_256})    &= 2n^2_{\text{sym}} + 2n^2_{\text{REDC}} + O(n) \approx 4n^2 + 1{,}800 = 263{,}944 \;\;(\text{exact: } 263{,}933).
+\end{align}
+Every synthesized count matches its exact theoretical $c\cdot n^2 + O(n)$ leading term to within $0.1\%$. Crucially, notice why Solinas's squaring advantage ($48.62\%$) is even stronger than its multiplication advantage ($32.53\%$): decoupled Montgomery $\mathsf{REDC}$ still incurs an irreducible $2n^2$ ($131\mathrm{k}\,\AND$) quotient-reduction loop, whereas \code{SOLINAS\_REDUCE\_512\_TO\_256} costs only $O(n)$ ($4{,}792\,\AND$), allowing symmetric squaring to achieve nearly the full $2\times$ asymptotic factor over Montgomery squaring and $2.81\times$ lower reaction depth ($64.37\%$ reduction). Algorithm~\ref{alg:solinas-modsqr} summarizes the complete \code{SOLINAS\_MODSQR\_256} and in-place folding schedule.
+
+\begin{algorithm}[t]
+\caption{Garbage-Free 256-Bit \code{SOLINAS\_MODSQR\_256} with In-Place 512$\to$256 Solinas Folding}
+\label{alg:solinas-modsqr}
+\footnotesize
+\begin{algorithmic}[1]
+\Require 256-qubit input $a$, zero 256-qubit output $\code{out}$, internal ancillas $P[0..511]$, $\code{top33}[0..32]$, $F[0..65]$, $ov$.
+\Ensure $\code{out} \leftarrow a^2 \bmod p$; $a$ unchanged; all $1{,}022$ ancillas identically $\ket{0}$.
+\Statex \textbf{Stage 1 — Symmetric 512-Bit Squaring ($\approx 65.4\mathrm{k}\,\AND$):}
+\State \textbf{for} $j = 1$ to $255$: $\AND(a[0], a[j], P[j+1])$ \Comment{Row $i=0$, $0$ carries}
+\State \textbf{for} $i = 1$ to $254$: $\code{cADD\_Gidney}(a[i],\; a[i+1..255],\; P[2i+2..256+i],\; c_{\mathrm{out}} = P[257+i])$
+\State $\CNOT(a[0], P[0]);\;\; \code{add\_even\_sparse\_255\_510}(a[1..255], P[2..511])$ \Comment{Diagonal $\sum a_i 2^{2i}$}
+\Statex \textbf{Stage 2 — In-Place 512$\to$256 Solinas Reduction ($4{,}792\,\AND$ forward+reverse):}
+\State Alias $S_1 \gets P[0..255] \Vert \code{top33}[0..32]$ ($289$ qubits); $X_{\mathrm{hi}} \gets P[256..511]$.
+\State $S_1[32..288] \mathrel{+}= X_{\mathrm{hi}};\; S_1[10..288] \mathrel{+}= X_{\mathrm{hi}};\; S_1[0..288] \mathrel{+}= X_{\mathrm{hi}};\; S_1[5..288] \mathrel{-}= X_{\mathrm{hi}};\; S_1[4..288] \mathrel{-}= X_{\mathrm{hi}}$.
+\State Let $S_{1,\mathrm{hi}} = S_1[256..288]$ ($33$ bits). Compute $F \gets (2^{32}+2^{10}+1-2^5-2^4)\cdot S_{1,\mathrm{hi}}$ in $66$ bits.
+\State $(ov, S_1[0..255]) \gets S_1[0..255] + F$;\; $\code{ADD\_CONST}(S_1[0..255], C, c_{\mathrm{out}}=ov)$;\; $\code{cSUB\_CONST}(\neg ov, S_1[0..255], C)$.
+\State Copy $\code{out}[0..255] \oplus\!= S_1[0..255]$ via $256\,\CNOT$s; apply exact dagger of Steps 6--8 ($\code{top33}, F, ov \to \ket{0}$).
+\Statex \textbf{Stage 3 — Exact Uncomputation of $P[0..511]$:}
+\State Apply exact dagger of Stage 1 (Steps 1--3) $\implies P[0..511] \to \ket{0}$ (\code{ancilla\_dirty == 0}).
+\end{algorithmic}
+\end{algorithm}
+
+% ==============================================================================
+% Section 4: Full 256-Bit Reversible Jacobian Point Addition
+% ==============================================================================
+\section{Full 256-Bit Reversible Mixed Jacobian Point Addition}
+\label{sec:ec-add}
+
+In standard affine quantum ECDLP circuits~\cite{Roetteler2017,Haner2020}, each point addition invokes two reversible extended-GCD modular inversions ($\mathrm{inv}_{\mathrm{GCD}} \approx 34 n^2 = 2{,}228{,}224\,\CCZ$ each), which are completely invariant to the Solinas prime structure. To unlock the full advantage of \code{SOLINAS\_MODMUL\_256} and \code{SOLINAS\_MODSQR\_256} and to synthesize an end-to-end 256-bit elliptic curve addition circuit without modular inversions, we implement the Explicit-Formulas Database mixed Jacobian addition formula \code{madd-2007-bl}~\cite{EFD2007} for $a = 0$ and affine addend $P_2 = (x_2, y_2)$ ($Z_2 = 1$):
+\begin{equation}
+    \ket{X_1, Y_1, Z_1}\ket{x_2, y_2}\ket{0, 0, 0} \longmapsto \ket{X_1, Y_1, Z_1}\ket{x_2, y_2}\ket{X_3, Y_3, Z_3}.
+    \label{eq:ec-mixed-add}
+\end{equation}
+
+\subsection{Direct-Output Uncomputation Elimination ($13\mathrm{M} + 6\mathrm{S}$)}
+\label{sec:direct-output}
+
+Naively computing \code{madd-2007-bl} ($7\mathrm{M} + 4\mathrm{S}$ forward), copying $(X_3, Y_3, Z_3)$, and uncomputing all intermediate states requires $14\mathrm{M} + 8\mathrm{S}$. We eliminate one multiplication and two squarings---bringing the total garbage-free call budget to \textbf{$13\mathrm{M} + 6\mathrm{S}$}---by writing the three terminal nonlinear outputs $S_4$ ($Z_3$), $S_3$ ($X_3$), and $M_7$ ($Y_3$) directly into the zero-initialized output registers $(Z_3, X_3, Y_3)$, combined with three in-place register-reuse identities:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{Transient $J$ Reuse for $Z_3$:} Before $J = H \cdot I$ is computed, the empty register $J$ temporarily holds $Z_1 + H$, feeds $S_4 : \code{out}_Z \leftarrow (Z_1 + H)^2 \bmod p$, and is immediately restored to $\ket{0}$ via \code{MOD\_SUB} and 256 $\CNOT$s ($0$ extra qubits).
+    \item \textbf{In-Place $HH \leftrightarrow I = 4HH$:} After $Z_3 = (Z_1+H)^2 - Z_1^2 - HH$ completes, register \code{HH\_I} is doubled twice in-place via \code{MOD\_DOUBLE} to form $I = 4HH$, and restored during uncomputation via two \code{MOD\_HALVE} calls.
+    \item \textbf{In-Place $V \leftrightarrow V - X_3$:} For $Y_3 = r(V - X_3) - 2 Y_1 J$, $X_3$ is subtracted from $V$ in-place, $M_7$ writes $r(V - X_3)$ directly into $Y_3$, and \code{MOD\_ADD} restores $V$ before subtracting $2 Y_1 J$ from $Y_3$.
+\end{enumerate}
+
+Algorithm~\ref{alg:ec-mixed-add} specifies the exact synthesized gate schedule. Total qubit footprint is exactly $8\times 256 = 2{,}048$ I/O qubits, $8\times 256 = 2{,}048$ intermediate field registers ($Z_1Z_1, H, HH/I, J, V, Z_1^3, r, Y_1J$), and $1{,}024$ shared scratchpool ancillas reused across every modular call: \textbf{$5{,}120$ logical qubits in total}.
+
+\begin{algorithm}[t]
+\caption{Garbage-Free 256-Bit Reversible \code{EC\_MIXED\_ADD\_JACOBIAN\_256} (\code{madd-2007-bl}, $13\mathrm{M}+6\mathrm{S}$)}
+\label{alg:ec-mixed-add}
+\footnotesize
+\begin{algorithmic}[1]
+\Require I/O registers $X_1, Y_1, Z_1, x_2, y_2$ (256 qubits each), zero outputs $X_3, Y_3, Z_3$, eight zero 256-qubit intermediates $(Z_1Z_1, H, HH_I, J, V, Z_1^3, r, Y_1J)$, shared 1,024-qubit scratchpool.
+\Ensure Outputs hold $(X_3, Y_3, Z_3) = (X_1,Y_1,Z_1) + (x_2,y_2,1)$; all 3,072 ancillas identically $\ket{0}$.
+\Statex \textbf{Forward Phase ($7\mathrm{M} + 4\mathrm{S}$, direct output to $Z_3, X_3, Y_3$):}
+\State $\code{MODSQR}(Z_1, Z_1Z_1)$ \Comment{$S_1$: $Z_1^2$}
+\State $\code{MODMUL}(x_2, Z_1Z_1, H);\;\; \code{MOD\_SUB}(X_1, H)$ \Comment{$M_1$: $H = x_2 Z_1^2 - X_1$}
+\State $\code{MODSQR}(H, HH_I)$ \Comment{$S_2$: $HH = H^2$}
+\State $J \oplus\!= Z_1;\; \code{MOD\_ADD}(H, J);\; \code{MODSQR}(J, Z_3);\; \code{MOD\_SUB}(H, J);\; J \oplus\!= Z_1$ \Comment{$S_4$ direct; $J \to 0$}
+\State $\code{MOD\_SUB}(Z_1Z_1, Z_3);\;\; \code{MOD\_SUB}(HH_I, Z_3)$ \Comment{$Z_3 = 2 Z_1 H$ complete}
+\State $\code{MOD\_DOUBLE}(HH_I);\;\; \code{MOD\_DOUBLE}(HH_I)$ \Comment{In-place $I = 4 HH$}
+\State $\code{MODMUL}(H, HH_I, J);\;\; \code{MODMUL}(X_1, HH_I, V)$ \Comment{$M_2$: $J = H I$; $M_5$: $V = X_1 I$}
+\State $\code{MODMUL}(Z_1, Z_1Z_1, Z_1^3)$ \Comment{$M_3$: $Z_1^3$}
+\State $\code{MODMUL}(y_2, Z_1^3, r);\;\; \code{MOD\_SUB}(Y_1, r);\;\; \code{MOD\_DOUBLE}(r)$ \Comment{$M_4$: $r = 2(y_2 Z_1^3 - Y_1)$}
+\State $\code{MODSQR}(r, X_3);\;\; \code{MOD\_SUB}(J, X_3);\;\; \code{MOD\_SUB}(V, X_3);\;\; \code{MOD\_SUB}(V, X_3)$ \Comment{$S_3$ direct; $X_3$ complete}
+\State $\code{MODMUL}(Y_1, J, Y_1J)$ \Comment{$M_6$: $Y_1 J$}
+\State $\code{MOD\_SUB}(X_3, V);\;\; \code{MODMUL}(r, V, Y_3);\;\; \code{MOD\_ADD}(X_3, V)$ \Comment{$M_7$ direct; restore $V$}
+\State $\code{MOD\_SUB}(Y_1J, Y_3);\;\; \code{MOD\_SUB}(Y_1J, Y_3)$ \Comment{$Y_3$ complete}
+\Statex \textbf{Reverse Uncomputation Phase ($6\mathrm{M} + 2\mathrm{S}$, skips $S_4, S_3, M_7$):}
+\State Uncompute $Y_1J$ ($M_6^\dagger$), $r$ ($\code{MOD\_HALVE}, \code{MOD\_ADD}, M_4^\dagger$), $Z_1^3$ ($M_3^\dagger$), $V$ ($M_5^\dagger$), $J$ ($M_2^\dagger$).
+\State $\code{MOD\_HALVE}(HH_I);\;\; \code{MOD\_HALVE}(HH_I);\;\; \code{MODSQR}(H, HH_I)$ \Comment{$I \to HH \to 0$ ($S_2^\dagger$)}
+\State $\code{MOD\_ADD}(X_1, H);\;\; \code{MODMUL}(x_2, Z_1Z_1, H);\;\; \code{MODSQR}(Z_1, Z_1Z_1)$ \Comment{$H, Z_1Z_1 \to 0$ ($M_1^\dagger, S_1^\dagger$)}
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Controlled Variant (\code{cEC\_MIXED\_ADD\_JACOBIAN\_256}).}
+When controlled by a single qubit $c$, the forward phase writes into three temporary 256-qubit registers $(\code{out}_X, \code{out}_Y, \code{out}_Z)$ and selects into zero-initialized $(X_3, Y_3, Z_3)$ using the identity
+\[
+    X_3 = (c \land \code{out}_X) \oplus (\neg c \land X_1) = X_1 \oplus \bigl(c \land (\code{out}_X \oplus X_1)\bigr),
+\]
+requiring only $1\,\AND$/bit ($768\,\AND$ total across $X_3, Y_3, Z_3$), followed by full $14\mathrm{M}+8\mathrm{S}$ uncomputation of $(\code{out}_X, \code{out}_Y, \code{out}_Z)$ and all intermediates ($5{,}889$ qubits, $4{,}841{,}592\,\CCZ$, $24{,}408{,}596$ gates).
+
+\subsection{Exact Benchmarks and C11 Bit-Sliced Verification}
+\label{sec:ec-bench}
+
+\begin{table}[t]
+\centering
+\caption{Apples-to-apples bit-level comparison of full 256-bit reversible Jacobian mixed point-addition circuits synthesized over the exact same Gidney-$\AND$ library. All circuits were verified via C11 bit-sliced simulation on 32/32 real \secp{} pairs with \code{ancilla\_dirty == 0}.}
+\label{tab:ec-mixed-add}
+\setlength{\tabcolsep}{3.2pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+256-Bit Reversible EC Circuit & Qubits (Anc) & $\AND$ ($=\CCZ$) & Gidney-$T$ & $\CNOT$ & Total Gates & $T$-Depth & React.\ Depth & Synth / Sim \\
+\midrule
+\textbf{\code{EC\_MIXED\_ADD} (Solinas+MODSQR)} & \textbf{5,120} (3,072) & \textbf{4,292,204} & \textbf{17,168,816} & \textbf{12,962,769} & \textbf{21,622,196} & \textbf{2,210,977} & \textbf{4,421,514} & 1.95\,s / 0.17\,s \\
+\code{cEC\_MIXED\_ADD} (Ctrl, Solinas)          & 5,889 (3,840) & 4,841,592 & 19,366,368 & 14,634,616 & 24,408,596 & 2,500,235 & 4,999,903 & 2.13\,s / 0.14\,s \\
+\code{EC\_MIXED\_ADD} (Mont.\ Opt-SQR)          & 5,381 (3,333) & 6,730,410 & 26,921,640 & 32,177,815 & 45,726,688 & 4,642,724 & 9,285,408 & 3.61\,s / 0.24\,s \\
+\code{EC\_MIXED\_ADD} (Mont.\ 19M)              & 5,380 (3,332) & 7,513,776 & 30,055,104 & 34,509,511 & 49,625,116 & 5,028,291 & 10,056,566 & 3.81\,s / 0.13\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ec-mixed-add} and Figure~\ref{fig:solinas-vs-mont} summarize the exact synthesized counts:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{Versus Optimized Montgomery Jacobian ($13\mathrm{M}+6\mathrm{S}_{\mathrm{opt}}$):} Our Solinas+MODSQR circuit reduces $\AND$/$\CCZ$/$T$ count by \textbf{$36.23\%$}, reaction depth by \textbf{$52.38\%$} ($2.10\times$ faster critical path), total gates by \textbf{$52.71\%$}, and logical width by \textbf{261 qubits} ($5{,}120$ vs.\ $5{,}381$).
+    \item \textbf{Versus Standard Montgomery Jacobian ($19\mathrm{M}$):} Savings reach \textbf{$42.88\%$ in $\CCZ$/$T$ count} and \textbf{$56.03\%$ in reaction depth} ($2.27\times$ faster).
+    \item \textbf{Versus Affine Solinas \code{EC\_ADD} (GCD inversion):} Removing the two $34n^2$ GCD inversions cuts $\CCZ$ per point addition by \textbf{$29.37\%$} ($4{,}292{,}204$ vs.\ $6{,}076{,}674$), explicitly trading $5{,}120$ vs.\ $1{,}868$ logical qubits.
+    \item \textbf{Consecutive $[k]G$ Chain Verification:} Executing the exact $21{,}622{,}196$-gate Solinas circuit iteratively from $[1]G$ across 7 consecutive additions ($+[3]G, +[5]G, +[11]G, +[29]G, +[101]G, +[257]G, +[65537]G \to [65{,}944]G$) matched the exact affine reference coordinates $(X_3/Z_3^2 \bmod p,\; Y_3/Z_3^3 \bmod p)$ bit-for-bit at all 7/7 steps with \code{ancilla\_dirty == 0} in $0.669\,\mathrm{s}$ total C11 runtime.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    name=leftplot,
+    ybar,
+    bar width=11pt,
+    width=0.48\textwidth,
+    height=5.8cm,
+    ylabel={$\AND / \CCZ$ Count ($\times 10^6$)},
+    symbolic x coords={MODMUL, MODSQR, EC\_ADD},
+    xtick=data,
+    xticklabels={\code{MODMUL\_256}, \code{MODSQR\_256}, \code{EC\_MIXED\_ADD}},
+    xticklabel style={font=\scriptsize},
+    ylabel style={font=\small},
+    ymin=0, ymax=8.3,
+    ymajorgrids=true,
+    grid style={dashed,colGrid},
+    legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize, draw=none, fill=white, fill opacity=0.85},
+    title={\small (a) Non-Clifford $\AND / \CCZ$ Count},
+    nodes near coords,
+    every node near coord/.append style={font=\tiny, rotate=0, anchor=south},
+    nodes near coords align={vertical},
+    point meta=explicit symbolic
+]
+\addplot[fill=colSolinas, draw=colSolinas!80!black] coordinates {
+    (MODMUL, 0.266) [0.27]
+    (MODSQR, 0.136) [0.14]
+    (EC\_ADD, 4.292) [4.29]
+};
+\addplot[fill=colMont, draw=colMont!80!black] coordinates {
+    (MODMUL, 0.394) [0.39]
+    (MODSQR, 0.264) [0.26]
+    (EC\_ADD, 6.730) [6.73]
+};
+\legend{\secp{} Solinas, Generic Montgomery (Opt.)}
+\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:MODMUL, 1.35) {$-32.5\%$};
+\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:MODSQR, 1.15) {$-48.6\%$};
+\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:EC\_ADD, 7.65) {$-36.2\%$};
+\end{axis}
+
+\begin{axis}[
+    at={(leftplot.east)},
+    anchor=west,
+    xshift=1.35cm,
+    ybar,
+    bar width=11pt,
+    width=0.48\textwidth,
+    height=5.8cm,
+    ylabel={Reaction Depth ($\times 10^6$)},
+    symbolic x coords={MODMUL, MODSQR, EC\_ADD},
+    xtick=data,
+    xticklabels={\code{MODMUL\_256}, \code{MODSQR\_256}, \code{EC\_MIXED\_ADD}},
+    xticklabel style={font=\scriptsize},
+    ylabel style={font=\small},
+    ymin=0, ymax=11.0,
+    ymajorgrids=true,
+    grid style={dashed,colGrid},
+    legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize, draw=none, fill=white, fill opacity=0.85},
+    title={\small (b) Critical-Path Reaction Depth},
+    nodes near coords,
+    every node near coord/.append style={font=\tiny, rotate=0, anchor=south},
+    nodes near coords align={vertical},
+    point meta=explicit symbolic
+]
+\addplot[fill=colSolinas, draw=colSolinas!80!black] coordinates {
+    (MODMUL, 0.272) [0.27]
+    (MODSQR, 0.142) [0.14]
+    (EC\_ADD, 4.422) [4.42]
+};
+\addplot[fill=colMont, draw=colMont!80!black] coordinates {
+    (MODMUL, 0.527) [0.53]
+    (MODSQR, 0.399) [0.40]
+    (EC\_ADD, 9.285) [9.29]
+};
+\legend{\secp{} Solinas, Generic Montgomery (Opt.)}
+\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:MODMUL, 1.65) {$-48.5\%$};
+\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:MODSQR, 1.50) {$-64.4\%$};
+\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:EC\_ADD, 10.25) {$-52.4\%$};
+\end{axis}
+\end{tikzpicture}
+\caption{Apples-to-apples gate-level comparison between synthesized \secp{} Solinas circuits and optimized generic 256-bit Montgomery circuits over the identical Gidney-$\AND$ library. (a)~Non-Clifford $\AND$/$\CCZ$ counts; (b)~exact critical-path reaction depths ($2\times$ Gidney $T$-depth). Percentage annotations denote measured Solinas reductions.}
+\label{fig:solinas-vs-mont}
+\end{figure}
+
+% ==============================================================================
+% Section 5: Hexagonal mu_6 QROM and the beta-Multiplication Trade-Off
+% ==============================================================================
+\section{Hexagonal $\mu_6$ $\tau$-NAF Unary-Iteration QROM and the $\beta$-Multiplication Trade-Off}
+\label{sec:qrom}
+
+Windowed quantum scalar multiplication replaces individual controlled point additions with quantum read-only memory ($\QROM$) lookups of precomputed 512-bit curve points $(x_i, y_i) \in \Fp^2$~\cite{Haner2020,Babbush2018,Low2024}.
+
+\subsection{Sawtooth Unary-Iteration Construction and Window Compression}
+\label{sec:qrom-sawtooth}
+
+For a table $T[0..L-1]$ of $L \le 2^a$ entries over $a$-qubit address register $\ket{\mathrm{addr}}$, the Babbush et al.\ sawtooth Unary-Iteration QROM~\cite{Babbush2018} traverses the binary prefix tree over addresses $0, 1, \dots, L-1$ using an $a$-qubit clean ancilla chain $c[0..a-1]$ that maintains the prefix conjunction $c[k] = \bigwedge_{j=0}^{k} (\mathrm{addr}_j = i_j)$. Advancing from address $i$ to $i+1$ uncomputes only the trailing $1$-bits via $0$-$T$ $\ANDdag$ gates, flips the pivot bit via a single $\CNOT$ without a fresh $\AND$, and recomputes the descending $0$-bits via $\AND$. When $L < 2^a$ (such as $L = 22$ with $a = 5$ or $L = 66$ with $a = 7$), terminating the sawtooth traversal cleanly at leaf $L-1$ and uncomputing the rightmost active prefix path guarantees \emph{range safety}: every out-of-range address $\mathrm{addr} \in [L, 2^a-1]$ leaves the 512-qubit data register identically $\ket{0}$ and restores every ancilla to $\ket{0}$, requiring at most $L + \lceil \log_2 L \rceil$ $\AND$ gates ($22\,\AND$ for $L=22$, $69\,\AND$ for $L=66$).
+
+Table~\ref{tab:window-compression} summarizes the algebraic compression achieved on \secp{} across both 2D signed binary windows ($w \in \{2,3,4\}$) and hexagonal $\tau$-NAF windows ($w_\tau \in \{2,3,4,5\}$), verified over 200 SHA-256 256-bit scalars in SageMath~10.9. Across every $\tau$-NAF window width, $\mu_6$-symmetry yields an exact $6.00\times$ coset compression factor, while $w_\tau = 4$ ($6.34$ bits/window) requires only $41$ EC additions per 256-bit scalar ($82$--$86$ for a full 2D Shor run).
+
+\begin{table}[t]
+\centering
+\caption{Algebraic window compression on \secp{} comparing 2D signed binary windows ($w$) and hexagonal $\tau$-NAF windows ($w_\tau$) for 256-bit scalar multiplication.}
+\label{tab:window-compression}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Representation & Window & Bits/Win & Non-Zero Patterns & $\mu_6$-Cosets & $\pm 1$-Cosets & Comp.\ vs.\ Raw & EC Adds / 256b \\
+\midrule
+2D Signed Binary & $w = 2$ & 4.00 & 15 & 5 & 8 & $3.00\times$ & 64 \\
+2D Signed Binary & $w = 3$ & 6.00 & 63 & 19 & 32 & $3.32\times$ & 43 \\
+2D Signed Binary & $w = 4$ & 8.00 & 255 & 71 & 128 & $3.59\times$ & 32 \\
+\midrule
+Hexagonal $\tau$-NAF & $w_\tau = 2$ & 3.17 & 12 & 2 & 6 & $6.00\times$ & 81 \\
+Hexagonal $\tau$-NAF & $w_\tau = 3$ & 4.76 & 54 & 9 & 27 & $6.00\times$ & 54 \\
+\textbf{Hexagonal $\tau$-NAF} & \textbf{$w_\tau = 4$} & \textbf{6.34} & \textbf{132} & \textbf{22} & \textbf{66} & \textbf{$6.00\times$} & \textbf{41} \\
+Hexagonal $\tau$-NAF & $w_\tau = 5$ & 7.93 & 462 & 77 & 231 & $6.00\times$ & 33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Bit-Level QROM Synthesis and the $\beta$-Multiplication Trade-Off}
+\label{sec:qrom-tradeoff}
+
+We synthesize Babbush et al.\ sawtooth Unary-Iteration QROM circuits~\cite{Babbush2018} for five windowing configurations over actual \secp{} point tables and exhaustively verify every single address $0 \le \mathrm{addr} < 2^a$ (including range-safety $\mathrm{addr} \ge L \mapsto 0$ and \code{ancilla\_dirty == 0}). In addition, we verify algebraically on \secp{} that all $132$ non-zero $w_\tau = 4$ $\tau$-NAF points are generated uniquely by the $\mu_6$ action on the $22$ coset representatives.
+
+\begin{table}[t]
+\centering
+\caption{Bit-level synthesized Unary-Iteration QROM circuits loading 512-bit \secp{} affine coordinates $(x_i, y_i)$. Every circuit is exhaustively verified over all $2^a$ addresses with \code{ancilla\_dirty == 0}.}
+\label{tab:qrom}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Synthesized QROM Circuit & Entries ($L$) & Addr ($a$) & Qubits (Anc) & $\mathsf{X}$ & $\CNOT$ & $\AND$ ($=\CCZ$) & Gidney-$T$ & Verified Addrs \\
+\midrule
+\textbf{\code{qrom\_tau\_naf\_w4\_mu6\_22}} ($\mu_6$-coset) & \textbf{22} & 5 & 522 (5) & 46 & \textbf{5,756} & \textbf{22} & \textbf{88} & 32/32 (0 dirty) \\
+\textbf{\code{qrom\_tau\_naf\_w4\_pm1\_66}} ($\pm 1$-coset) & \textbf{66} & 7 & 526 (7) & 140 & 17,059 & \textbf{69} & \textbf{276} & 128/128 (0 dirty) \\
+\code{qrom\_2d\_binary\_w3\_mu6\_19} (2D $w=3$)             & 19 & 5 & 522 (5) & 42 & 4,971 & 20 & 80 & 32/32 (0 dirty) \\
+\code{qrom\_1d\_generic\_w4\_8} (1D $w=4$)                  & 8 & 3 & 518 (3) & 14 & 2,036 & 6 & 24 & 8/8 (0 dirty) \\
+\code{qrom\_1d\_generic\_w8\_128} (1D $w=8$)                & 128 & 7 & 526 (7) & 254 & 32,696 & 126 & 504 & 128/128 (0 dirty) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Critical Engineering Trade-Off ($\beta$-Multiplication Elimination).}
+Table~\ref{tab:qrom} reveals an essential hardware insight that asymptotic analyses frequently overlook. On its own, the range-safe 22-entry $\mu_6$-coset QROM ($22\,\AND$, $88\,T$, $5{,}756\,\CNOT$) achieves a \textbf{$5.73\times$ ($82.54\%$) $T$-gate reduction} and \textbf{$82.40\%$ $\CNOT$ reduction} compared to a standard 128-entry 1D QROM ($126\,\AND$, $504\,T$, $32{,}696\,\CNOT$). However, reconstructing a full $\mu_6 = \{\pm 1\} \times \{1, \phi, \phi^2\}$ orbit coherently inside a quantum circuit requires conditionally multiplying the looked-up coordinate $x$ by $\beta$ or $\beta^2 \bmod p$. While conditional negation $y \mapsto -y \bmod p$ costs merely $\sim 256\,\AND$, a single coherent modular multiplication by $\beta$ costs up to \textbf{$266{,}168\,\AND$} (one full \code{SOLINAS\_MODMUL\_256})---dwarfing the entire QROM lookup by over three orders of magnitude!
+
+By instead unfolding the 3-element $\phi$-orbit directly inside the QROM table while retaining only the cheap $\pm 1$ sign symmetry in the quantum circuit, our \textbf{66-entry $\pm 1$-coset QROM} (\code{qrom\_tau\_naf\_w4\_pm1\_66}: $69\,\AND$, $276\,T$) pays merely \textbf{$+47\,\AND$ ($+188\,T$)} to eliminate the entire $266{,}168$-$\AND$ $\beta$-multiplication (a $5{,}663\times$ return on investment), while still using \textbf{$45.24\%$ fewer $T$-gates} than the standard 128-entry 1D QROM. Consequently, every full-architecture resource estimate in Sections~\ref{sec:surface-code}--\ref{sec:batch} adopts the $\pm 1$-unfolded QROM with zero coherent $\beta$-multiplications.
+
+% ==============================================================================
+% Section 6: OpenQASM 2.0 / 3.0 Export and Zero-Discrepancy Verification
+% ==============================================================================
+\section{Standard OpenQASM 2.0/3.0 Export and Independent Verification}
+\label{sec:qasm}
+
+To ensure our synthesized circuits are immediately inspectable and interoperable with third-party quantum compilers and resource estimators, we implemented a dedicated exporter and independent recursive parser/simulator (\code{qasm\_exporter.py}) targeting both OpenQASM~2.0~\cite{Cross2017} and OpenQASM~3.0~\cite{Cross2022}. Both formats define Gidney's temporary logical-$\AND$ (\code{gate land c1,c2,t}, 4~$T$ gates) and its unitary inverse (\code{gate land\_dg c1,c2,t}, corresponding to measurement-based $0$-$T$ uncomputation on a surface code).
+
+\begin{table}[t]
+\centering
+\caption{Exported OpenQASM 2.0/3.0 artifacts and independent recursive parser verification results. Every file matches the C11 synthesizer with \textbf{zero gate discrepancy}.}
+\label{tab:qasm-exports}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}llrrrrrrl@{}}
+\toprule
+Artifact File (\code{qasm\_exports/}) & Std. & Size & Lines & Qubits & \code{gate} Defs & Expanded Gates & $\AND$ ($=\CCZ$) & Verification \\
+\midrule
+\code{solinas\_modmul\_w16.qasm} & QASM 2.0 & 117\,KB & 5,938 & 112 & 2 & 5,932 & 1,150 & 0 delta; 256/256 QASM sim \\
+\code{qrom\_mu6\_tau\_naf\_22.qasm} & QASM 2.0 & 102\,KB & 5,852 & 522 & 2 & 5,846 & 22 & 0 delta; 32/32 QASM sim \\
+\textbf{\code{ec\_mixed\_add\_jacobian\_256.qasm}} & \textbf{QASM 3.0} & \textbf{7.36\,MB} & \textbf{99,069} & \textbf{5,120} & \textbf{25} & \textbf{21,622,196} & \textbf{4,292,204} & \textbf{0 delta} (parse $0.716\,\mathrm{s}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:qasm-exports} summarizes all three exported circuits:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{\code{solinas\_modmul\_w16.qasm} (OpenQASM 2.0, Flat):} Scaled 16-bit Solinas modular multiplier modulo $p_{16} = 2^{16}-15 = 65{,}521$ ($112$ qubits, $5{,}932$ primitive gates, $1{,}150\,\AND$, $4{,}600$ Gidney-$T$). Parsed directly from the \code{.qasm} text and bit-simulated on 256/256 random pairs with $100\%$ exact match and \code{ancilla\_dirty == 0}.
+    \item \textbf{\code{qrom\_mu6\_tau\_naf\_22.qasm} (OpenQASM 2.0, Flat):} Complete 512-bit, 22-entry $\mu_6$ $\tau$-NAF \secp{} QROM ($522$ qubits, $5{,}846$ gates, $22\,\AND$, $88$ Gidney-$T$). Parsed from disk and bit-simulated across all 32/32 5-bit addresses with $100\%$ match and \code{ancilla\_dirty == 0}.
+    \item \textbf{\code{ec\_mixed\_add\_jacobian\_256.qasm} (OpenQASM 3.0, Hierarchical):} Full 256-bit \secp{} \code{EC\_MIXED\_ADD\_JACOBIAN\_256\_SOLINAS} ($5{,}120$ qubits). Flattening $21.62\mathrm{M}$ gates would exceed $500\,\mathrm{MB}$; using OpenQASM~3.0 hierarchical \code{gate} declarations ($25$ reusable subroutine definitions, listed in Appendix~\ref{app:artifact}, invoked by $72$ top-level calls), the file compresses to \textbf{$7.36\,\mathrm{MB}$ ($7{,}719{,}675$ bytes, $99{,}069$ lines)}. Our independent recursive parser expands the hierarchy in $0.716\,\mathrm{s}$ and verifies exact primitive equality: $\mathsf{X} = 75{,}019$, $\CNOT = 12{,}962{,}769$, $\AND = 4{,}292{,}204$, $\ANDdag = 4{,}292{,}204$, total $= 21{,}622{,}196$ gates ($17{,}168{,}816$ Gidney-$T$)---strictly \textbf{zero gate discrepancy} against the C11 synthesizer.
+\end{enumerate}
+
+% ==============================================================================
+% Section 7: 2D GLV-Solinas-Regev and 256-Bit LLL/BKZ Validation
+% ==============================================================================
+\section{2D GLV-Solinas-Regev Architecture and 256-Bit LLL/BKZ Recovery}
+\label{sec:regev-lattice}
+
+\subsection{Pigeonhole Lower Bound and 2D Eisenstein Pairing}
+\label{sec:regev-theory}
+
+Regev's multidimensional factoring algorithm~\cite{Regev2025}, its space-optimized variant by Ragavan and Vaikuntanathan~\cite{RagavanVaikuntanathan2024}, and its discrete-logarithm generalization by Eker\aa{} and G\"artner~\cite{EkeraGartner2024} replace a single long modular exponentiation by $m$ independent shallow runs over $d_L$ fixed bases $P_1, \dots, P_{d_L}$ with $b$-bit exponents $e_i \in [0, 2^b)$, followed by classical lattice reduction on the dual phase lattice.
+
+\begin{proposition}[Pigeonhole Lower Bound for Elliptic-Curve Regev]
+\label{prop:pigeonhole}
+Unlike integer factoring where bases $b_i \in \{2, 3, 5, \dots\}$ are small primes admitting fast multiplication, every fixed elliptic-curve base $P_i = [c_i]G \in E(\Fp)$ requires full 256-bit $\Fp$ curve arithmetic. Furthermore, for the multidimensional map $(e_1, \dots, e_{d_L}) \mapsto \sum_{i=1}^{d_L} e_i P_i$ to exhibit non-trivial collisions (kernel elements) detectable by the quantum Fourier transform, the total superposition entropy per run must satisfy
+\begin{equation}
+    \sum_{i=1}^{d_L} b_i \;\ge\; \log_2 n \;=\; 256.
+    \label{eq:pigeonhole}
+\end{equation}
+Consequently, Regev/Eker\aa--G\"artner \emph{cannot} reduce cumulative single-key Toffoli count below Shor's algorithm; its true advantage is \textbf{parallel depth collapse}: distributing $d_L$ bases across $U$ parallel point-addition units plus a $\lceil \log_2 U \rceil$-level binary reduction tree reduces single-run circuit depth from $86$--$128$ sequential EC additions down to just $8$--$11$ EC additions.
+\end{proposition}
+
+\paragraph{Exact $2.0\times$ Unit Halving via 2D GLV-Eisenstein Pairing.}
+On \secp{}, we pair the $d_L$ bases into $U = d_L / 2$ Eisenstein pairs $\bigl(P_j, \phi(P_j)\bigr)$ where $\phi(P_j) = [\lambda]P_j$, and assign each pair to a single parallel arithmetic unit using 2D windowed QROM lookup ($w = 4$, 2D signed/$\pm 1$-unfolded). Because each unit simultaneously processes both $e_{2j-1} P_j$ and $e_{2j} \phi(P_j)$ in the same accumulator register, \textbf{the number of parallel EC units drops by exactly $2.0\times$} ($16 \to 8$ at $b = 32$; $32 \to 16$ at $b = 16$). Combined with Solinas's $-256$ logical qubit saving per affine unit ($2{,}124 \to 1{,}868$), total logical qubits drop by \textbf{$2.27\times$} ($33{,}984 \to 14{,}944$ at $b = 32$; $67{,}968 \to 29{,}888$ at $b = 16$).
+
+In the \emph{serial} 1-unit trade-off regime (Eker\aa~\cite{Ekera2020}), measuring the 2D Eisenstein pair $(Q, \phi(Q))$ yields $2 b_Q = 64$ bits of orthogonal phase information per run at $b_Q = 32$, cutting the required run count nearly in half compared to 1D Eker\aa{} ($m = 6$ Fej\'er / $5$ Gauss vs.\ $m = 10$ Fej\'er / $9$ Gauss).
+
+\subsection{Dual Phase Lattice Formulation and Cross-Scale 40--256-Bit Verification}
+\label{sec:lattice-exp}
+
+In each of the $m$ independent quantum runs of 2D GLV-Regev with $d_L$ fixed bases ($U = d_L/2$ Eisenstein pairs) and $b$-bit registers, the QFT outputs an integer phase vector $\mathbf{y}^{(r)} \in \mathbb{Z}^{d_L}$ ($r = 1, \dots, m$) satisfying the approximate modular orthogonality relation
+\begin{equation}
+    \frac{1}{2^b}\,\langle \mathbf{y}^{(r)},\, \mathbf{s} \rangle \;\approx\; 0 \pmod{1}, \qquad \mathbf{s} = (s_1, \dots, s_{d_L}) \in \mathbb{Z}^{d_L},
+    \label{eq:dual-orthog}
+\end{equation}
+for every short kernel relation $\sum_{i=1}^{d_L} s_i c_i \equiv 0 \pmod{n}$ (where $P_i = [c_i]G$ and $P_{2j} = [\lambda] P_{2j-1}$). Stacking the $m$ observed phase rows into $Y \in \mathbb{Z}^{m \times d_L}$, classical post-processing reduces the $(d_L + m)$-dimensional scaled integer lattice
+\begin{equation}
+    \mathcal{L}(Y) = \mathrm{rowspan}_{\mathbb{Z}}\begin{pmatrix}
+        S \cdot I_{d_L} & Y^\top \\
+        0_{m \times d_L} & 2^b \cdot I_m
+    \end{pmatrix} \subset \mathbb{Z}^{d_L + m},
+    \label{eq:regev-lattice}
+\end{equation}
+where the balancing scale $S$ matches the target kernel norm $\approx n^{1/d_L}$ to the phase quantization noise ($\sim 2^b/\sqrt{12}$ for Fej\'er or $\sigma$ for Gaussian). Short reduced basis vectors reveal independent kernel relations modulo $n$ that directly recover the discrete logarithm $d$ of $Q = [d]G$ by linear algebra over $\Zn$.
+
+Using SageMath~10.9, we simulated exact Fej\'er and Gaussian quantum phase-estimation sampling on unseeded SHA-256-derived target scalars across $40$-, $64$-, $128$-, and full $256$-bit $j=0$ curves (Table~\ref{tab:cross-scale}) as well as the complete 256-bit \secp{} parameter sweep (Table~\ref{tab:lattice-exp}), reducing $\mathcal{L}(Y)$ via LLL~\cite{LLL1982} and BKZ-$\beta$~\cite{SchnorrEuchner1994} and validating every recovered key $k_{\mathrm{rec}}$ directly against $[k_{\mathrm{rec}}]G = Q$.
+
+\begin{table}[t]
+\centering
+\caption{Cross-scale lattice recovery validation from $40$-bit to full $256$-bit $j=0$ CM curves (\secp{} at $256$ bits), confirming $100\%$ ($5/5$) LLL recovery and the consistent $\approx 2\times$ run-count reduction of 2D GLV-Eker\aa{} over 1D Eker\aa{}.}
+\label{tab:cross-scale}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+Curve & Bits & $b$ & 1D Eker\aa{} $m_{\min}$ (Dim) & 1D Time & 2D GLV $m_{\min}$ (Dim) & 2D Time & 2D Half-$b$ $m_{\min}$ (Dim) & Half-$b$ Time & Success \\
+\midrule
+\code{cm\_j0\_40b}  & 40  & 8  & 7 (9)  & 0.18\,ms & 4 (11) & 0.23\,ms & 10 (23) & 1.35\,ms  & 5/5 (100\%) \\
+\code{cm\_j0\_64b}  & 64  & 16 & 5 (7)  & 0.19\,ms & 3 (9)  & 0.17\,ms & 6 (15)  & 0.60\,ms  & 5/5 (100\%) \\
+\code{cm\_j0\_128b} & 128 & 16 & 9 (11) & 0.98\,ms & 5 (13) & 1.56\,ms & 11 (25) & 16.12\,ms & 5/5 (100\%) \\
+\textbf{\secp{}}    & \textbf{256} & \textbf{32} & \textbf{9 (11)} & \textbf{1.66\,ms} & \textbf{5 (13)} & \textbf{2.62\,ms} & \textbf{10 (23)} & \textbf{21.43\,ms} & \textbf{5/5 (100\%)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Full 256-bit \secp{} classical lattice post-processing experiments (SageMath~10.9, unseeded SHA-256 targets). Every successful trial was verified via $[k_{\mathrm{rec}}]G = Q$. The $b = 12$ row documents the empirical classical BKZ-20 barrier.}
+\label{tab:lattice-exp}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrl@{}}
+\toprule
+Architecture (256-bit \secp{}) & $b$ (bits) & Units ($U$) & EC Depth & Runs ($m_{\min}$) & Lattice Dim & Avg Time & Success & Algorithm \\
+\midrule
+1D Eker\aa{} (Serial, Fej\'er) & 32 & 1 & 80 & 10 & 12 & 2.31\,ms & 6/6 (100\%) & LLL \\
+\textbf{2D GLV-Eker\aa{} (Serial, Fej\'er)} & \textbf{32} & \textbf{1} & \textbf{65} & \textbf{6} & \textbf{15} & \textbf{4.52\,ms} & \textbf{6/6 (100\%)} & LLL \\
+2D GLV-Eker\aa{} (Serial, Gauss) & 32 & 1 & 65 & 5 & 13 & 2.61\,ms & 6/6 (100\%) & LLL \\
+2D GLV-Eker\aa{} (Serial, Fej\'er) & 16 & 1 & 54 & 11 & 25 & 28.51\,ms & 6/6 (100\%) & LLL \\
+\midrule
+2D GLV-Regev (Parallel) & 64 & 5 & 19 & 8 & 18 & 5.65\,ms & 5/5 (100\%) & LLL \\
+2D GLV-Regev (Parallel) & 48 & 6 & 15 & 11 & 23 & 3.93\,ms & 5/5 (100\%) & LLL \\
+\textbf{2D GLV-Regev (Parallel)} & \textbf{32} & \textbf{8} & \textbf{11} & \textbf{18} & \textbf{34} & \textbf{14.03\,ms} & \textbf{5/5 (100\%)} & \textbf{LLL} \\
+2D GLV-Regev (Parallel) & 24 & 11 & 10 & 24 & 46 & 34.96\,ms & 5/5 (100\%) & LLL \\
+\textbf{2D GLV-Regev (Parallel)} & \textbf{16} & \textbf{16} & \textbf{8} & \textbf{42} & \textbf{74} & \textbf{710.64\,ms} & \textbf{5/5 (100\%)} & \textbf{BKZ-20/24} \\
+\textit{2D GLV-Regev (Honest Wall)} & \textit{12} & \textit{22} & \textit{7} & \textit{60} & \textit{104} & \textit{2,807\,ms} & \textit{0/2 (FAIL)} & \textit{BKZ-20 FAIL} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two operational conclusions follow directly from Table~\ref{tab:lattice-exp}:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+    \item At $b = 32$ ($U = 8$ GLV units, EC depth $11$), $m = 18$ runs yield a 34-dimensional lattice solved in \textbf{$14.03\,\mathrm{ms}$} by standard LLL with $100\%$ recovery; at $b = 16$ ($U = 16$ GLV units, EC depth $8$), $m = 42$ runs yield a 74-dimensional lattice solved in \textbf{$710.64\,\mathrm{ms}$} by BKZ-20/24 ($100\%$ recovery).
+    \item Pushing further to $b = 12$ ($d_L = 44$, $U = 22$, $m = 60$, lattice dimension $104$) crosses an empirical \textbf{classical lattice wall}: both LLL ($401\,\mathrm{ms}$) and BKZ-20 ($2.35$--$2.81\,\mathrm{s}$) fail $0/2$ times, establishing \textbf{$b \in [16, 32]$ bits} as the practical operating sweet spot for 256-bit \secp{}.
+\end{itemize}
+
+% ==============================================================================
+% Section 8: Fault-Tolerant Surface-Code Physical Footprint
+% ==============================================================================
+\section{Fault-Tolerant Surface-Code Physical Footprint ($p_{\mathrm{phys}} \in \{10^{-3}, 10^{-4}\}$)}
+\label{sec:surface-code}
+
+\subsection{Rotated Surface-Code and Magic-State Factory Model}
+\label{sec:sc-model}
+
+We evaluate physical qubit counts and real wall-clock runtimes using the standard rotated surface-code lattice-surgery model of Fowler et al.~\cite{Fowler2012}, Litinski~\cite{Litinski2019,Litinski2019Magic}, and Gidney--Eker\aa~\cite{GidneyEkera2021}:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+    \item Surface-code cycle time $t_{\mathrm{cyc}} = 1\,\mu\mathrm{s}$, classical feed-forward reaction time $t_{\mathrm{react}} = 10\,\mu\mathrm{s}$, threshold $p_{\mathrm{th}} = 10^{-2}$, and per-cycle logical error rate $\varepsilon_L(d) = 0.1\,(p_{\mathrm{phys}} / 10^{-2})^{(d+1)/2}$.
+    \item Logical-to-physical data footprint with $1.5\times$ lattice-surgery routing overhead: $N_{\mathrm{tiles,data}} = \lceil 1.5 \cdot N_{\mathrm{logical}}\rceil$ and $Q_{\mathrm{data}}(d) = 2 d^2 N_{\mathrm{tiles,data}}$ physical qubits.
+    \item Two-level Gidney--Fowler / Gidney--Eker\aa{} $\CCZ$ magic-state factories~\cite{GidneyFowler2019,GidneyEkera2021}: at $p_{\mathrm{phys}} = 10^{-3}$, $(d_1, d_2) \in \{(13,25), (15,27), (15,31), (17,35)\}$ occupying $120\mathrm{k}$--$238\mathrm{k}$ qubits with $\tau_{\CCZ} = 5.5\,d_2\,\mu\mathrm{s}$ and $p_{\CCZ} \in [10^{-14}, 3\times 10^{-11}]$; at $p_{\mathrm{phys}} = 10^{-4}$, $(d_1, d_2) \in \{(7,13), (7,15), (9,17)\}$ occupying $28\mathrm{k}$--$48\mathrm{k}$ qubits with $\tau_{\CCZ} = 71.5$--$93.5\,\mu\mathrm{s}$. For sensitivity comparison, we also model Litinski's 15-to-1 $T$ factories~\cite{Litinski2019Magic} ($4\,T$/$\CCZ$).
+    \item Self-consistent runtime and code distance $d$:
+    \begin{equation}
+        T_{\mathrm{run}} = \max\!\left(\frac{N_{\CCZ,\mathrm{run}}\cdot \tau_{\CCZ}}{N_{\mathrm{fac}}},\; D_{\mathrm{react,run}}\cdot t_{\mathrm{react}}\right), \qquad
+        N_{\mathrm{tiles,data}} \cdot \frac{T_{\mathrm{run}}}{t_{\mathrm{cyc}}} \cdot \varepsilon_L(d) \le 0.025,
+        \label{eq:sc-selfconsistent}
+    \end{equation}
+    combined with distillation error budget $N_{\CCZ,\mathrm{run}}\cdot p_{\CCZ} \le 0.025$, guaranteeing single-run success probability $P_{\mathrm{succ,run}} \ge 0.95$ and expected total wall-clock time $T_{\mathrm{total}} = (m / P_{\mathrm{succ,run}})\cdot T_{\mathrm{run}}$ across $m$ required runs.
+\end{itemize}
+
+In the affine coordinate model ($2\,\mathrm{inv}_{\mathrm{GCD}} + 6\,\mathrm{modmul} + 12\,\code{MOD\_ADD} + 2\,\QROM$, where $\mathrm{inv}_{\mathrm{GCD}} = 34 n^2 = 2{,}228{,}224\,\CCZ$ is Solinas-invariant), substituting our exact synthesized gate counts yields $6{,}065{,}858\,\CCZ$ ($11.26\%$ reduction vs.\ Montgomery's $6{,}835{,}688\,\CCZ$) and reaction depth $3{,}883{,}252$ (\textbf{$28.31\%$ reduction} vs.\ Montgomery's $5{,}416{,}924$). In inversion-free projective coordinates, Solinas saves $32.43\%$ in $\CCZ$ and $48.26\%$ in reaction depth.
+
+\subsection{Single-Key Physical Resource Tables and Pareto Frontier}
+\label{sec:sc-tables}
+
+\begin{table}[t]
+\centering
+\caption{Single-key surface-code physical resources at $p_{\mathrm{phys}} = 10^{-3}$ with $\CCZ$ factories (affine model). Entries show the \emph{balanced} operating point, with the \emph{reaction-limited (minimum-time)} operating point in parentheses when distinct.}
+\label{tab:sc-1e3}
+\setlength{\tabcolsep}{3.2pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Architecture (256-bit \secp{}, $p=10^{-3}$) & Log.\ Qubits & $d$ & Factories & Phys.\ Qubits & Runs ($m$) & Single-Run $T_{\mathrm{run}}$ & Total $T_{\mathrm{total}}$ \\
+\midrule
+Standard H\"aner-Shor ($w=4$, Mont.) & 2,124 & 27 & 17 (19) & 7.09M (7.38M) & 1 & 127.4\,m (115.6\,m) & 2.18\,h (1.98\,h) \\
+\textbf{\secp{} Solinas+$\mu_6$ Shor} & \textbf{1,868} & \textbf{27} & 17 (22) & \textbf{6.13M} (6.73M) & 1 & \textbf{70.3\,m (55.7\,m)} & \textbf{1.21\,h (0.95\,h)} \\
+Generic 1D Eker\aa{} ($b=32$, Serial) & 2,124 & 27 & 18 (18) & 6.81M (6.81M) & 10 & 72.2\,m (72.2\,m) & 12.41\,h (12.41\,h) \\
+\textbf{\secp{} 2D GLV-Eker\aa{} ($b_Q=32$)} & \textbf{1,868} & \textbf{27} & 17 (22) & \textbf{6.13M} (6.73M) & \textbf{6} & \textbf{53.2\,m (42.1\,m)} & \textbf{5.43\,h (4.29\,h)} \\
+\midrule
+Generic 1D Regev ($b=32$, 16 Units) & 33,984 & 29 & 224 & 118.00M & 18 & 10.83\,m & 3.27\,h \\
+\textbf{\secp{} GLV-Solinas-Regev ($b=32$, 8 U.)} & \textbf{14,944} & \textbf{27} & 136 (139) & \textbf{49.00M} (49.36M) & 18 & \textbf{7.26\,m (7.12\,m)} & \textbf{2.23\,h (2.19\,h)} \\
+Generic 1D Regev ($b=16$, 32 Units) & 67,968 & 29 & 332 & 219.29M & 42 & 8.13\,m & 5.74\,h \\
+\textbf{\secp{} GLV-Solinas-Regev ($b=16$, 16 U.)} & \textbf{29,888} & \textbf{27} & 213 & \textbf{90.93M} & 42 & \textbf{5.18\,m} & \textbf{3.73\,h} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Sensitivity across second-generation hardware ($p_{\mathrm{phys}} = 10^{-4}$, $\CCZ$ factories), Litinski 15-to-1 $T$ factories ($p = 10^{-3}$ and $10^{-4}$, balanced), and inversion-free projective coordinates ($\CCZ$ factories, balanced).}
+\label{tab:sc-sensitivity}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Architecture & $p=10^{-4}$ ($\CCZ$): $d$ / Qubits / $T_{\mathrm{run}}$ / $T_{\mathrm{tot}}$ & $p=10^{-3}$ (15-to-1 $T$): $d$ / Qubits / $T_{\mathrm{run}}$ & $p=10^{-4}$ (15-to-1 $T$): $d$ / Qubits / $T_{\mathrm{run}}$ \\
+\midrule
+Standard H\"aner-Shor ($w=4$) & 13 / 1.36M / 115.6\,m / 1.98\,h & 29 / 8.00M / 319.6\,m & 15 / 2.15M / 216.7\,m \\
+\textbf{\secp{} Solinas+$\mu_6$ Shor} & \textbf{13 / 1.28M / 55.7\,m / 0.94\,h} & \textbf{29 / 7.01M / 219.1\,m} & \textbf{13 / 1.59M / 142.8\,m} \\
+Generic 1D Eker\aa{} ($b=32$) & 13 / 1.36M / 72.2\,m / 12.24\,h & 29 / 8.00M / 199.7\,m & 13 / 1.83M / 129.3\,m \\
+\textbf{\secp{} 2D GLV-Eker\aa{} ($b_Q=32$)} & \textbf{13 / 1.28M / 42.1\,m / 4.25\,h} & \textbf{27 / 6.73M / 144.0\,m} & \textbf{13 / 1.42M / 146.5\,m} \\
+Generic 1D Regev ($b=32$, 16 U.) & 15 / 25.96M / 10.83\,m / 3.27\,h & 29 / 128.52M / 22.07\,m & 15 / 34.40M / 15.08\,m \\
+\textbf{\secp{} GLV-Solinas-Regev ($b=32$)} & \textbf{13 / 9.62M / 7.12\,m / 2.16\,h} & \textbf{27 / 55.11M / 18.55\,m} & \textbf{13 / 11.69M / 18.51\,m} \\
+Generic 1D Regev ($b=16$, 32 U.) & 15 / 50.36M / 8.13\,m / 5.72\,h & 29 / 257.16M / 12.25\,m & 15 / 68.79M / 8.39\,m \\
+\textbf{\secp{} GLV-Solinas-Regev ($b=16$)} & \textbf{13 / 18.26M / 5.18\,m / 3.69\,h} & \textbf{29 / 113.01M / 12.31\,m} & \textbf{13 / 24.30M / 9.26\,m} \\
+\midrule
+\multicolumn{4}{l}{\textit{Inversion-Free Projective Sensitivity ($\CCZ$ factories, balanced):}} \\
+Projective Shor (Mont., $w=4$) & 15 / 1.95M / 135.6\,m / 2.27\,h & \multicolumn{2}{c}{$p=10^{-3}$: $d=29$ / 7.97M / 135.6\,m / 2.31\,h} \\
+\textbf{Projective Solinas+$\mu_6$ Shor} & \textbf{13 / 1.40M / 47.2\,m / 0.80\,h} & \multicolumn{2}{c}{\textbf{$p=10^{-3}$: $d=27$ / 6.89M / 47.2\,m / 0.80\,h}} \\
+\textbf{Projective GLV-Regev ($b=32$)} & \textbf{13 / 10.94M / 6.03\,m / 1.83\,h} & \multicolumn{2}{c}{\textbf{$p=10^{-3}$: $d=27$ / 52.08M / 6.03\,m / 1.84\,h}} \\
+\textbf{Projective GLV-Regev ($b=16$)} & \textbf{13 / 21.24M / 4.39\,m / 3.12\,h} & \multicolumn{2}{c}{\textbf{$p=10^{-3}$: $d=27$ / 99.24M / 4.39\,m / 3.14\,h}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tables~\ref{tab:sc-1e3}--\ref{tab:sc-sensitivity} and the Pareto frontier in Figure~\ref{fig:pareto-frontier} highlight three decisive physical findings:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{Sub-Hour Single-Key \secp{} Shor:} At $p_{\mathrm{phys}} = 10^{-3}$ with $\CCZ$ factories, affine \secp{} Solinas+$\mu_6$ Shor solves a 256-bit key in \textbf{$55.66\,\mathrm{min}$ ($0.95\,\mathrm{h}$ expected)} using $6.73\mathrm{M}$ qubits ($6.13\mathrm{M}$ balanced, $70.32\,\mathrm{min}$)---a \textbf{$2.08\times$ speedup} over standard H\"aner-Shor ($115.56$--$127.39\,\mathrm{min}$, $7.09\mathrm{M}$--$7.38\mathrm{M}$ qubits). At $p_{\mathrm{phys}} = 10^{-4}$, this drops to just \textbf{$1.28\mathrm{M}$ physical qubits} ($55.66\,\mathrm{min}$). In inversion-free projective coordinates, Solinas+$\mu_6$ Shor reaches \textbf{$47.15\,\mathrm{min}$} ($0.80\,\mathrm{h}$, $6.89\mathrm{M}$ qubits at $10^{-3}$; $1.40\mathrm{M}$ at $10^{-4}$).
+    \item \textbf{Code-Distance Collapse and $2.41\times$--$2.76\times$ Physical Qubit Reduction in Regev:} Because GLV pairing halves logical width and Solinas cuts reaction depth, parallel \secp{} GLV-Solinas-Regev drops the required surface-code distance from \textbf{$d = 29 \to 27$} at $p = 10^{-3}$ and \textbf{$d = 15 \to 13$} at $p = 10^{-4}$! This quadratic $d^2$ amplification compounds our $2.27\times$ logical saving into a \textbf{$2.41\times$--$2.76\times$ physical qubit reduction} versus 1D Regev ($118.0\mathrm{M} \to 49.0\mathrm{M}$ at $p=10^{-3}, b=32$; \textbf{$25.96\mathrm{M} \to 9.62\mathrm{M}$} at $p=10^{-4}, b=32$; $219.3\mathrm{M} \to 90.9\mathrm{M}$ at $p=10^{-3}, b=16$; $50.36\mathrm{M} \to 18.26\mathrm{M}$ at $p=10^{-4}, b=16$), while achieving single-run coherence times of \textbf{$7.12\,\mathrm{min}$} ($b=32$) and \textbf{$5.18\,\mathrm{min}$} ($b=16$)---up to \textbf{$22.3\times$ shorter} than H\"aner-Shor.
+    \item \textbf{Serial 2D GLV-Eker\aa{} Sweet Spot:} When qubit count is tight ($1.28\mathrm{M}$--$6.73\mathrm{M}$) but single-run coherence cannot exceed $45\,\mathrm{min}$, serial 2D GLV-Eker\aa{} ($b_Q = 32$) delivers $42.07\,\mathrm{min/run}$ and $4.25$--$4.29\,\mathrm{h}$ total wall-clock time ($2.89\times$ faster than 1D Eker\aa{}'s $12.41\,\mathrm{h}$).
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[
+    width=0.92\textwidth,
+    height=6.8cm,
+    xlabel={Single-Run Physical Coherence Time $T_{\mathrm{run}}$ (minutes)},
+    ylabel={Total Physical Qubits (Millions)},
+    xmin=3.5, xmax=180,
+    ymin=0.9, ymax=320,
+    xtick={5, 10, 20, 40, 60, 120},
+    xticklabels={5, 10, 20, 40, 60, 120},
+    ytick={1, 2, 5, 10, 20, 50, 100, 250},
+    yticklabels={1M, 2M, 5M, 10M, 20M, 50M, 100M, 250M},
+    grid=both,
+    major grid style={colGrid, dashed},
+    minor grid style={colGrid!40, dotted},
+    legend style={at={(0.98,0.97)}, anchor=north east, font=\scriptsize, draw=colGrid, fill=white, fill opacity=0.92},
+    label style={font=\small},
+    tick label style={font=\footnotesize}
+]
+% p = 1e-3 Generic Montgomery (min-time / reaction-limited)
+\addplot[color=colMont, mark=square*, thick, dashed, mark size=2.6pt] coordinates {
+    (8.13, 219.291)
+    (10.83, 117.998)
+    (72.23, 6.805)
+    (115.56, 7.381)
+};
+\addlegendentry{Generic Mont., $p=10^{-3}$ ($\CCZ$)}
+
+% p = 1e-3 secp256k1 Solinas + GLV + mu6 (min-time)
+\addplot[color=colSolinas, mark=*, very thick, mark size=2.8pt] coordinates {
+    (5.18, 90.925)
+    (7.12, 49.363)
+    (42.07, 6.725)
+    (55.66, 6.725)
+};
+\addlegendentry{\secp{} Solinas+GLV+$\mu_6$, $p=10^{-3}$}
+
+% p = 1e-4 Generic Montgomery
+\addplot[color=colMont!70!black, mark=square, thick, dotted, mark size=2.5pt] coordinates {
+    (8.13, 50.358)
+    (10.83, 25.963)
+    (72.23, 1.357)
+    (115.56, 1.357)
+};
+\addlegendentry{Generic Mont., $p=10^{-4}$ ($\CCZ$)}
+
+% p = 1e-4 secp256k1 Solinas + GLV + mu6
+\addplot[color=colRegev32, mark=triangle*, very thick, mark size=3.2pt] coordinates {
+    (5.18, 18.261)
+    (7.12, 9.621)
+    (42.07, 1.283)
+    (55.66, 1.283)
+};
+\addlegendentry{\secp{} Solinas+GLV+$\mu_6$, $p=10^{-4}$}
+
+% Annotations for key points
+\node[font=\tiny, anchor=south west, text=colMont] at (axis cs:8.3, 225) {1D Regev $b{=}16$ ($d{=}29$)};
+\node[font=\tiny, anchor=south west, text=colMont] at (axis cs:11.2, 118) {1D Regev $b{=}32$ ($d{=}29$)};
+\node[font=\tiny, anchor=south, text=colMont] at (axis cs:115.56, 8.3) {H\"aner-Shor ($115.6\,\mathrm{m}$)};
+
+\node[font=\tiny\bfseries, anchor=east, text=colSolinas] at (axis cs:5.0, 95) {GLV-Regev $b{=}16$ ($5.18\,\mathrm{m}$, $d{=}27$)};
+\node[font=\tiny\bfseries, anchor=north west, text=colSolinas] at (axis cs:7.4, 46) {GLV-Regev $b{=}32$ ($7.12\,\mathrm{m}$, $49.4\mathrm{M}$)};
+\node[font=\tiny\bfseries, anchor=south east, text=colSolinas] at (axis cs:41, 7.6) {2D Eker\aa{} ($42.1\,\mathrm{m}$)};
+\node[font=\tiny\bfseries, anchor=north west, text=colSolinas] at (axis cs:57, 6.4) {Solinas-Shor ($55.7\,\mathrm{m}$)};
+
+\node[font=\tiny\bfseries, anchor=north west, text=colRegev32!85!black] at (axis cs:7.4, 9.2) {GLV-Regev $b{=}32$ ($9.62\mathrm{M}$, $d{=}13$)};
+\node[font=\tiny\bfseries, anchor=south west, text=colRegev32!85!black] at (axis cs:56, 1.32) {Solinas-Shor ($1.28\mathrm{M}$)};
+
+% Shift arrow showing 2.41x-2.70x Regev improvement
+\draw[-{Stealth[length=4pt]}, thick, colSolinas!75!black] (axis cs:10.6, 108) -- (axis cs:7.3, 55) node[midway, above left, font=\tiny\bfseries, xshift=2pt] {$-2.4\times$ Q};
+\draw[-{Stealth[length=4pt]}, thick, colRegev32!80!black] (axis cs:10.6, 23.5) -- (axis cs:7.3, 10.9) node[midway, above left, font=\tiny\bfseries, xshift=2pt] {$-2.7\times$ Q};
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Physical-qubit versus single-run coherence-time Pareto frontier for single-key 256-bit \secp{} ECDLP (affine model, $\CCZ$ factories, reaction-limited regime). Combining Solinas arithmetic, 2D GLV pairing, and $\pm 1$-QROM shifts the entire frontier downward and leftward, dropping code distance $d = 29 \to 27$ ($p=10^{-3}$) and $d = 15 \to 13$ ($p=10^{-4}$).}
+\label{fig:pareto-frontier}
+\end{figure}
+
+% ==============================================================================
+% Section 9: Multi-Target Batch Quantum ECDLP (M = 1 -> 10^6)
+% ==============================================================================
+\section{Multi-Target Batch Quantum ECDLP ($M = 1 \to 10^6$ Public Keys)}
+\label{sec:batch}
+
+In blockchain ecosystems, millions of exposed \secp{} public keys $Q_1 = [d_1]G, \dots, Q_M = [d_M]G$ share the same generator $G$. Following the no-cloning-compliant multi-target paradigm~\cite{BanegasBernstein2017,JaquesSchanck2019}, we pack $B \le M$ target keys into a single quantum run sharing one common generator exponentiation:
+\begin{equation}
+    \ket{a, b_1, \dots, b_B}\ket{0} \longmapsto \ket{a, b_1, \dots, b_B}\Bigl\lvert [a]G + \sum_{j=1}^B [b_j] Q_j \Bigr\rangle.
+    \label{eq:batch-state}
+\end{equation}
+Using Griffiths--Niu semiclassical QFT~\cite{GriffithsNiu1996}, each control register $b_j$ is measured and reset sequentially on the fly, so logical width remains independent of $B$ ($+16$ control/window qubits per arithmetic unit). Because the dominant fixed cost of $[a]G$ (and in Regev, the $m$-fold repetition of fixed-base exponentiations) is amortized across $B$ keys simultaneously, the per-key number of EC additions drops sharply as $B$ increases, bounded only by the surface-code data/distillation error budget ($p_{\mathrm{err,data}} \le 0.025$, $p_{\mathrm{err,dist}} \le 0.025$) and a practical coherence cap $T_{\mathrm{run}} \le 24\,\mathrm{h}$.
+
+Using our concretely synthesized \code{EC\_MIXED\_ADD\_JACOBIAN\_256} + $2\times\QROM$ primitives ($4{,}292{,}336\,\CCZ$, reaction depth $4{,}421{,}778$, $5{,}120$ logical qubits for Solinas vs.\ $6{,}730{,}424\,\CCZ$, reaction depth $9{,}285{,}436$, $5{,}381$ qubits for optimized Montgomery), \code{batch\_quantum\_regev.py} optimizes $B^* \le M$ for $M \in \{1, 16, 256, 4096, 10^6\}$ at $p_{\mathrm{phys}} \in \{10^{-3}, 10^{-4}\}$.
+
+\begin{table}[t]
+\centering
+\caption{Multi-target batch quantum ECDLP at $p_{\mathrm{phys}} = 10^{-3}$ ($\CCZ$ factories, $T_{\mathrm{run}} \le 24\,\mathrm{h}$, synthesized Jacobian primitives). Values report physical spacetime volume per key in Megaqubit-hours ($\MQh/\mathrm{key}$) alongside optimal batch size $B^*$.}
+\label{tab:batch-1e3}
+\setlength{\tabcolsep}{3.1pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Batch Architecture ($p=10^{-3}$) & $M{=}1$ ($T_{\mathrm{run}}$) & $M{=}16$ ($B^*$) & $M{=}256$ ($B^*$) & $M{=}4096$ ($B^*$) & $M{=}10^6$ ($B^*$, $T_{\mathrm{run}}$, $T/\mathrm{key}$) & Amort.\ \\
+\midrule
+Batch Shor (Mont.\ Jac., $w=4$) & 50.85 (198\,m) & 32.43 (4) & 32.43 (4) & 31.63 (12) & 31.56 (12, 1288\,m, 110.5\,m) & $1.61\times$ \\
+\textbf{Batch Solinas+$\mu_6$ Shor} & \textbf{15.68} (63\,m) & \textbf{8.81} (16) & \textbf{8.81} (16) & \textbf{8.81} (16) & \textbf{8.81} (16, 539\,m, 35.0\,m) & $1.78\times$ \\
+Batch Solinas-Eker\aa{} ($b_Q{=}32$) & 82.87 (38\,m) & 19.77 (16) & 16.57 (64) & 16.57 (64) & 16.57 (64, 409\,m, 65.8\,m) & $5.00\times$ \\
+\textbf{Batch GLV-Regev ($b{=}32$, 8 U.)} & 303.95 (8.8\,m) & 44.35 (16) & 31.97 (64) & 31.97 (64) & \textbf{31.97} (64, \textbf{55.3\,m}, 16.0\,m) & \textbf{$9.51\times$} \\
+\textbf{Batch GLV-Regev ($b{=}16$, 16 U.)} & 1,044.09 (6.6\,m) & 96.51 (16) & 40.39 (256) & 38.81 (1024) & \textbf{38.80} (1536, 290\,m, \textbf{8.15\,m}) & \textbf{$26.91\times$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Multi-target batch summary at $p_{\mathrm{phys}} = 10^{-4}$ ($\CCZ$ factories, $T_{\mathrm{run}} \le 24\,\mathrm{h}$) and fixed 100M-physical-qubit cluster throughput for $M = 10^6$ keys.}
+\label{tab:batch-1e4}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Batch Architecture ($p=10^{-4}$) & $M{=}1$ $\MQh$ & $M{=}10^6$ $\MQh$ & $B^*$ & $d$ & Phys.\ Q & $T_{\mathrm{run}}$ & $T/\mathrm{key}$ & Amort.\ / 100M-Q Days \\
+\midrule
+Batch Shor (Mont.\ Jac., $w=4$) & 12.65 & 6.95 & 12 & 15 & 3.86M & 1,288\,m & 108.0\,m & $1.82\times$ / 3,001\,d \\
+\textbf{Batch Solinas+$\mu_6$ Shor} & \textbf{3.88} & \textbf{2.07} & 24 & 15 & \textbf{3.66M} & 792\,m & 33.9\,m & $1.87\times$ / \textbf{872\,d} \\
+Batch Solinas-Eker\aa{} ($b_Q{=}32$) & 17.87 & 3.85 & 128 & 15 & 3.66M & 786\,m & 63.1\,m & $4.64\times$ / 1,623\,d \\
+\textbf{Batch GLV-Regev ($b{=}32$, 8 U.)} & 76.84 & 6.90 & 512 & 15 & 30.04M & 385\,m & 13.8\,m & \textbf{$11.14\times$} / 3,189\,d \\
+\textbf{Batch GLV-Regev ($b{=}16$, 16 U.)} & 266.05 & 8.13 & 1,536 & 15 & 60.04M & 290\,m & \textbf{8.13\,m} & \textbf{$32.71\times$} / 5,644\,d \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[
+    name=batchleft,
+    width=0.48\textwidth,
+    height=6.0cm,
+    xlabel={Target Public Keys $M$},
+    ylabel={Spacetime Volume ($\MQh / \mathrm{key}$)},
+    xmin=0.8, xmax=1.5e6,
+    ymin=5, ymax=1600,
+    xtick={1, 16, 256, 4096, 1000000},
+    xticklabels={$1$, $16$, $256$, $4\text{k}$, $10^6$},
+    ytick={10, 30, 100, 300, 1000},
+    yticklabels={10, 30, 100, 300, 1000},
+    grid=both,
+    major grid style={colGrid, dashed},
+    minor grid style={colGrid!35, dotted},
+    title={\small (a) $p_{\mathrm{phys}} = 10^{-3}$ ($\CCZ$ Factories)},
+    label style={font=\small},
+    tick label style={font=\footnotesize},
+    legend style={at={(0.98,0.98)}, anchor=north east, font=\tiny, draw=colGrid, fill=white, fill opacity=0.92}
+]
+\addplot[color=colMont, mark=square*, thick, dashed] coordinates {
+    (1, 50.852) (16, 32.427) (256, 32.427) (4096, 31.626) (1000000, 31.564)
+};
+\addlegendentry{Mont.\ Shor ($1.61\times$)}
+
+\addplot[color=colSolinas, mark=*, very thick] coordinates {
+    (1, 15.682) (16, 8.814) (256, 8.814) (4096, 8.814) (1000000, 8.814)
+};
+\addlegendentry{Solinas+$\mu_6$ Shor ($1.78\times$)}
+
+\addplot[color=colEkera, mark=diamond*, thick] coordinates {
+    (1, 82.870) (16, 19.766) (256, 16.574) (4096, 16.574) (1000000, 16.574)
+};
+\addlegendentry{Solinas-Eker\aa{} ($5.00\times$)}
+
+\addplot[color=colRegev32, mark=triangle*, very thick] coordinates {
+    (1, 303.954) (16, 44.346) (256, 31.969) (4096, 31.969) (1000000, 31.969)
+};
+\addlegendentry{GLV-Regev $b{=}32$ ($9.51\times$)}
+
+\addplot[color=colRegev16, mark=pentagon*, very thick] coordinates {
+    (1, 1044.092) (16, 96.506) (256, 40.392) (4096, 38.809) (1000000, 38.796)
+};
+\addlegendentry{GLV-Regev $b{=}16$ ($26.91\times$)}
+
+\node[font=\tiny\bfseries, text=colSolinas, anchor=north] at (axis cs:60000, 8.2) {$8.81\,\MQh/\mathrm{key}$};
+\end{loglogaxis}
+
+\begin{loglogaxis}[
+    at={(batchleft.east)},
+    anchor=west,
+    xshift=1.35cm,
+    width=0.48\textwidth,
+    height=6.0cm,
+    xlabel={Target Public Keys $M$},
+    ylabel={Spacetime Volume ($\MQh / \mathrm{key}$)},
+    xmin=0.8, xmax=1.5e6,
+    ymin=1.4, ymax=420,
+    xtick={1, 16, 256, 4096, 1000000},
+    xticklabels={$1$, $16$, $256$, $4\text{k}$, $10^6$},
+    ytick={2, 5, 10, 30, 100, 300},
+    yticklabels={2, 5, 10, 30, 100, 300},
+    grid=both,
+    major grid style={colGrid, dashed},
+    minor grid style={colGrid!35, dotted},
+    title={\small (b) $p_{\mathrm{phys}} = 10^{-4}$ ($\CCZ$ Factories)},
+    label style={font=\small},
+    tick label style={font=\footnotesize},
+    legend style={at={(0.98,0.98)}, anchor=north east, font=\tiny, draw=colGrid, fill=white, fill opacity=0.92}
+]
+\addplot[color=colMont, mark=square*, thick, dashed] coordinates {
+    (1, 12.649) (16, 7.250) (256, 7.166) (4096, 6.962) (1000000, 6.949)
+};
+\addlegendentry{Mont.\ Shor ($1.82\times$)}
+
+\addplot[color=colSolinas, mark=*, very thick] coordinates {
+    (1, 3.877) (16, 2.094) (256, 2.076) (4096, 2.075) (1000000, 2.071)
+};
+\addlegendentry{Solinas+$\mu_6$ Shor ($1.87\times$)}
+
+\addplot[color=colEkera, mark=diamond*, thick] coordinates {
+    (1, 17.869) (16, 4.829) (256, 3.853) (4096, 3.853) (1000000, 3.853)
+};
+\addlegendentry{Solinas-Eker\aa{} ($4.64\times$)}
+
+\addplot[color=colRegev32, mark=triangle*, very thick] coordinates {
+    (1, 76.843) (16, 10.923) (256, 6.984) (4096, 6.894) (1000000, 6.898)
+};
+\addlegendentry{GLV-Regev $b{=}32$ ($11.14\times$)}
+
+\addplot[color=colRegev16, mark=pentagon*, very thick] coordinates {
+    (1, 266.046) (16, 24.219) (256, 8.836) (4096, 8.148) (1000000, 8.132)
+};
+\addlegendentry{GLV-Regev $b{=}16$ ($32.71\times$)}
+
+\node[font=\tiny\bfseries, text=colSolinas, anchor=north] at (axis cs:60000, 1.95) {$2.07\,\MQh/\mathrm{key}$};
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Multi-target batch spacetime volume per key ($\MQh/\mathrm{key}$) as target count grows from $M = 1$ to $M = 10^6$ using concretely synthesized \code{EC\_MIXED\_ADD\_JACOBIAN\_256} primitives. Regev's $M=1$ penalty collapses via $9.51\times$--$32.71\times$ amortization, matching generic Montgomery Shor by $M \ge 256$ while reducing single-run coherence up to $23.3\times$.}
+\label{fig:batch-amortization}
+\end{figure}
+
+Tables~\ref{tab:batch-1e3}--\ref{tab:batch-1e4} and Figure~\ref{fig:batch-amortization} uncover a dramatic regime transition between single-key and multi-target attacks:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{Collapse of Regev's Single-Key Penalty ($9.51\times$--$32.71\times$ Amortization):} At $M = 1$, GLV-Solinas-Regev pays $6\times$--$20\times$ more $\MQh/\mathrm{key}$ than Shor because $[a]G$ is repeated $m = 18$ or $42$ times. For $M \ge 256$, sharing $[a]G$ across $B^* = 64$--$1{,}536$ keys amortizes this overhead by \textbf{$9.51\times$--$11.14\times$} ($b=32$) and \textbf{$26.91\times$--$32.71\times$} ($b=16$). At $p = 10^{-3}$, batch GLV-Solinas-Regev ($b=32$) reaches $31.97\,\MQh/\mathrm{key}$---virtually matching batch Montgomery Shor ($31.56\,\MQh/\mathrm{key}$) while slashing single-run coherence time by \textbf{$23.3\times$} ($1{,}288\,\mathrm{min} \to 55.3\,\mathrm{min}$) and achieving $16.0\,\mathrm{min/key}$ ($8.15\,\mathrm{min/key}$ at $b=16$).
+    \item \textbf{Absolute Spacetime-Volume Champion:} Whenever $9$--$13\,\mathrm{h}$ single-run coherence is feasible, multi-target \secp{} Solinas+$\mu_6$ Shor sets the global floor at \textbf{$8.81\,\MQh/\mathrm{key}$} ($p=10^{-3}$, $3.58\times$ more efficient than Montgomery Shor) and \textbf{$2.07\,\MQh/\mathrm{key}$} ($p=10^{-4}$). On a fixed $100\mathrm{M}$-physical-qubit cluster, $27$ parallel instances at $p=10^{-4}$ break $10^6$ \secp{} keys in \textbf{$872\,\mathrm{days}$} ($4{,}049\,\mathrm{days}$ at $p=10^{-3}$).
+    \item \textbf{Sub-Hour Multi-Target Coherence Champion:} Under a strict $\le 1\,\mathrm{h}$ coherence constraint at $p = 10^{-3}$, batch GLV-Solinas-Regev ($b = 32$, $B^* = 64$, $T_{\mathrm{run}} = 55.3\,\mathrm{min}$, $16.0\,\mathrm{min/key}$) is the sole viable batch architecture.
+\end{itemize}
+
+\subsection{Fixed 100M-Physical-Qubit Cluster Sizing for $M = 10^6$ Keys}
+\label{sec:cluster-100m}
+
+To translate spacetime volume into concrete operational timelines for a large-scale cryptanalytic facility, Table~\ref{tab:cluster-100m} evaluates a fixed budget of $100\mathrm{M}$ physical qubits targeting $M = 10^6$ exposed \secp{} public keys (comparable to the historical pool of public-key-exposed UTXOs). Because each Solinas+$\mu_6$ Shor instance requires only $15.12\mathrm{M}$ qubits at $p = 10^{-3}$ ($3.66\mathrm{M}$ at $p = 10^{-4}$), the facility runs $6$ parallel instances at $p=10^{-3}$ ($27$ at $p=10^{-4}$), exhausting all $10^6$ keys in $4{,}049\,\mathrm{days}$ ($p=10^{-3}$) or \textbf{$872\,\mathrm{days}$} ($2.39\,\mathrm{years}$ at $p=10^{-4}$)---a $3.44\times$--$3.79\times$ wall-clock reduction relative to generic Montgomery Shor ($15{,}342\,\mathrm{days}$ at $10^{-3}$; $3{,}001\,\mathrm{days}$ at $10^{-4}$). Conversely, when hardware coherence is bounded under one hour at $p=10^{-3}$, a single $119.6\mathrm{M}$-qubit GLV-Solinas-Regev ($b=32$) processor operates at $55.3\,\mathrm{min}$ coherence and still completes $10^6$ keys faster than 5 parallel Montgomery Shor instances ($11{,}133\,\mathrm{days}$ vs.\ $15{,}342\,\mathrm{days}$).
+
+\begin{table}[t]
+\centering
+\caption{Fixed $100\mathrm{M}$-physical-qubit cluster throughput for breaking $M = 10^6$ \secp{} public keys using concretely synthesized Jacobian primitives. Architectures exceeding $100\mathrm{M}$ qubits at $p = 10^{-3}$ are evaluated as a single dedicated instance.}
+\label{tab:cluster-100m}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{$p_{\mathrm{phys}} = 10^{-3}$} & \multicolumn{4}{c}{$p_{\mathrm{phys}} = 10^{-4}$} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+Batch Architecture & Q/Inst & Inst. & $T_{\mathrm{run}}$ & $10^6$ Keys (Days) & Q/Inst & Inst. & $T_{\mathrm{run}}$ & $10^6$ Keys (Days) \\
+\midrule
+Batch Shor (Mont.\ Jac., $w=4$)     & 17.15M & 5 & 1,288\,m & 15,342\,d & 3.86M & 25 & 1,288\,m & 3,001\,d \\
+\textbf{Batch Solinas+$\mu_6$ Shor} & \textbf{15.12M} & \textbf{6} & 539\,m & \textbf{4,049\,d} & \textbf{3.66M} & \textbf{27} & 792\,m & \textbf{872\,d} \\
+Batch Solinas-Eker\aa{} ($b_Q{=}32$) & 15.12M & 6 & 409\,m & 7,613\,d & 3.66M & 27 & 786\,m & 1,623\,d \\
+Batch GLV-Regev ($b{=}32$, 8 U.)     & 119.65M & 1 & \textbf{55.3\,m} & 11,133\,d & 30.04M & 3 & 385\,m & 3,189\,d \\
+Batch GLV-Regev ($b{=}16$, 16 U.)    & 285.65M & 1 & 290\,m & 5,659\,d & 60.04M & 1 & 290\,m & 5,644\,d \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+% Section 10: Honest Limitations, Engineering Recommendations, and Conclusion
+% ==============================================================================
+\section{Honest Engineering Limits and Conclusion}
+\label{sec:conclusion}
+
+Stripping away asymptotic optimism, our bit-level synthesis and surface-code modeling establish four concrete engineering truths for quantum cryptanalysis of \secp{}:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+    \item \textbf{Affine GCD Bottleneck vs.\ Jacobian Width Trade-Off:} Although \code{SOLINAS\_MODMUL\_256} and \code{SOLINAS\_MODSQR\_256} achieve $32.53\%$--$48.62\%$ $\CCZ$ and $48.48\%$--$64.37\%$ reaction-depth reductions over Montgomery, affine point addition remains bounded by its two Solinas-invariant $34n^2$ GCD inversions ($11.26\%$ net $\CCZ$, $28.31\%$ depth saving). Switching to inversion-free Jacobian coordinates (\code{EC\_MIXED\_ADD\_JACOBIAN\_256}) unlocks $36.23\%$--$42.88\%$ $\CCZ$ and $52.38\%$--$56.03\%$ depth savings, but increases logical width from $1{,}868$ to $5{,}120$ qubits per unit.
+    \item \textbf{Hardware-Regime Decision Matrix:}
+    \begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+        \item \emph{Qubit-constrained FTQC ($1.3\mathrm{M}$--$6.7\mathrm{M}$ physical qubits):} Affine \secp{} Solinas+$\mu_6$ Shor ($55.66\,\mathrm{min}$ single-key), or serial 2D GLV-Solinas-Eker\aa{} ($42.07\,\mathrm{min/run}$, $4.25$--$4.29\,\mathrm{h}$ total) if coherence is capped at $45\,\mathrm{min}$.
+        \item \emph{Coherence-constrained FTQC ($9.6\mathrm{M}$--$49.4\mathrm{M}$ physical qubits):} Parallel 2D GLV-Solinas-Regev ($b = 32$: $7.12\,\mathrm{min/run}$, $2.16$--$2.19\,\mathrm{h}$ total, $14\,\mathrm{ms}$ LLL), or $b = 16$ ($5.18\,\mathrm{min/run}$) if $18.3\mathrm{M}$--$90.9\mathrm{M}$ qubits are available.
+        \item \emph{Large-scale multi-target attacks ($M \gg 1$):} Batch Solinas+$\mu_6$ Shor ($8.81$ / $2.07\,\MQh/\mathrm{key}$) for minimum spacetime volume, or batch GLV-Solinas-Regev ($b=32$, $55.3\,\mathrm{min}$ coherence, $16.0\,\mathrm{min/key}$) when sub-hour coherence is mandatory.
+    \end{itemize}
+    \item \textbf{The $\pm 1$-Coset QROM Rule:} Never apply $\phi(P) = (\beta x \bmod p, y)$ coherently on a quantum register ($266{,}168\,\AND$); unfolding the $\phi$-orbit inside the QROM ($22 \to 66$ entries) costs $+47\,\AND$ and eliminates the entire $\beta$-multiplication.
+    \item \textbf{Classical Lattice Wall ($b \le 12$):} Pushing multi-base Regev below $b = 16$ into $b = 12$ (lattice dimension $104$) breaks LLL and BKZ-20, bounding practical single-run parallel depth to $8$--$11$ EC additions on 256-bit \secp{}.
+\end{enumerate}
+
+\paragraph{Conclusion.}
+We have presented the first bit-level synthesized, garbage-free verified, and OpenQASM 3.0 exported 256-bit reversible elliptic-curve point-addition stack for \secp{}, together with a unified surface-code and multi-target analysis bridging Shor, Eker\aa{}, and GLV-Solinas-Regev. Our work narrows the gap between theoretical cryptanalysis and concrete FTQC engineering: a sub-hour single-key break of \secp{} ($55.66\,\mathrm{min}$ affine, $47.15\,\mathrm{min}$ projective) requires $6.1\mathrm{M}$--$6.9\mathrm{M}$ physical qubits at $p_{\mathrm{phys}} = 10^{-3}$ ($1.28\mathrm{M}$--$1.40\mathrm{M}$ at $10^{-4}$), while multi-target batching drives per-key cost down to $8.81\,\MQh/\mathrm{key}$ at $10^{-3}$ and $2.07\,\MQh/\mathrm{key}$ at $10^{-4}$, providing concrete, reproducible benchmarks for post-quantum migration timelines~\cite{GouzienSangouard2021,GidneyEkera2021}.
+
+% ==============================================================================
+% Appendix A: Reproducibility Artifact & OpenQASM 3.0 Gate Inventory
+% ==============================================================================
+\appendix
+\section{Standalone Artifact and OpenQASM 3.0 Gate Inventory}
+\label{app:artifact}
+\noindent\textbf{Public Repository:} \url{https://github.com/enessubass/secp256k1-quantum-solinas-regev}.\medskip
+
+
+All bit-level circuit synthesis routines, the C11 bit-sliced simulator, OpenQASM 2.0/3.0 exporters and recursive parser, and the multi-target surface-code optimizer are packaged in the self-contained MIT-licensed \code{artifact/} directory with zero external Python dependencies:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+    \item \code{fast\_gate\_sim.c}: 64-bit packed \code{GateBuf}, 64-way bit-sliced simulator enforcing every $\AND$/$\ANDdag$ precondition and \code{ancilla\_dirty == 0}, and ASAP DAG depth calculator (compiled via \code{clang -O3 -shared -fPIC}).
+    \item \code{ec\_reversible\_circuit.py}: Complete 256-bit Solinas/Montgomery modular arithmetic, \code{EC\_MIXED\_ADD\_JACOBIAN\_256} (Solinas, controlled, Montgomery opt-SQR and 19M), scaled 16-bit Solinas multiplier, and Unary-Iteration QROM synthesizer.
+    \item \code{qasm\_exporter.py} \& \code{qasm\_exports/}: Exporters, recursive parser, and verified \code{.qasm} files.
+    \item \code{batch\_quantum\_regev.py} \& \code{verify\_artifact.py}: Multi-target batch surface-code optimizer and single-command reproduction runner executing all 9 verification assertions in $\approx 7\,\mathrm{s}$ on Apple~M1.
+\end{itemize}
+
+The hierarchical OpenQASM 3.0 export \code{ec\_mixed\_add\_jacobian\_256.qasm} ($7.36\,\mathrm{MB}$, $99{,}069$ lines, $5{,}120$ qubits) organizes all $21{,}622{,}196$ primitive gates into exactly $25$ reusable \code{gate} definitions invoked by $72$ top-level calls:
+\begin{quote}\footnotesize\ttfamily
+land, land\_dg, fa1\_fwd, fa1\_rev, fa1\_fwd\_dg, fa1\_rev\_dg, fa16\_fwd, fa16\_rev, fa16\_fwd\_dg, fa16\_rev\_dg, mask16\_fwd, mask16\_rev, cx16, x16, mod\_add\_secp256k1, mod\_sub\_secp256k1, mod\_double\_secp256k1, mod\_halve\_secp256k1, solinas\_reduce\_512\_to\_256, add\_even\_sparse\_255\_510, add\_even\_sparse\_255\_510\_dg, cadd\_gidney\_256\_co, cadd\_gidney\_256\_co\_dg, solinas\_modmul\_256, solinas\_modsqr\_256.
+\end{quote}
+
+% ==============================================================================
+% Bibliography
+% ==============================================================================
+\bibliographystyle{alpha}
+\bibliography{references}
+
+\end{document}

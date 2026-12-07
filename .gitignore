@@ -1,0 +1,7 @@
+# Compiled shared libraries & caches
+libfast_gate_sim.dylib
+libfast_gate_sim.so
+*.o
+__pycache__/
+*.pyc
+.DS_Store

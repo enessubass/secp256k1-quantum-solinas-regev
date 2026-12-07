@@ -77,6 +77,7 @@
 
 \date{\today}
 
+\usepackage{adjustbox}
 \begin{document}
 \maketitle
 
@@ -266,6 +267,7 @@ To guarantee a strictly apples-to-apples baseline, we also synthesize an optimiz
 \label{tab:arith-blocks}
 \setlength{\tabcolsep}{3.5pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrrrrrrr@{}}
 \toprule
 Synthesized 256-Bit Block & Qubits (Anc) & $\mathsf{X}$ & $\CNOT$ & $\AND$ ($=\CCZ$) & Total Gates & Gidney-$T$ & Std-$T$ & $T$-Depth & React.\ Depth \\
@@ -286,6 +288,7 @@ Synthesized 256-Bit Block & Qubits (Anc) & $\mathsf{X}$ & $\CNOT$ & $\AND$ ($=\C
 \code{MONTGOMERY\_MODMUL\_256} (Generic)    & 1,796 (1,028) & 2,310 & 1,376,782 & 394,494 & 2,168,080 & 1,577,976 & 5,522,916 & 263,679 & 527,358 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \vspace{2pt}
 \raggedright\scriptsize $^\dagger$Cuccaro adders use $512\,\CCX$ (plus $256\,\AND$ for \code{cADD\_256\_Cuccaro}); all other blocks use exclusively $\AND$/$\ANDdag$ ($\CCX = 0$, $\ANDdag = \AND$).
 \end{table}
@@ -397,6 +400,7 @@ requiring only $1\,\AND$/bit ($768\,\AND$ total across $X_3, Y_3, Z_3$), followe
 \label{tab:ec-mixed-add}
 \setlength{\tabcolsep}{3.2pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 256-Bit Reversible EC Circuit & Qubits (Anc) & $\AND$ ($=\CCZ$) & Gidney-$T$ & $\CNOT$ & Total Gates & $T$-Depth & React.\ Depth & Synth / Sim \\
@@ -407,13 +411,14 @@ requiring only $1\,\AND$/bit ($768\,\AND$ total across $X_3, Y_3, Z_3$), followe
 \code{EC\_MIXED\_ADD} (Mont.\ 19M)              & 5,380 (3,332) & 7,513,776 & 30,055,104 & 34,509,511 & 49,625,116 & 5,028,291 & 10,056,566 & 3.81\,s / 0.13\,s \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 Table~\ref{tab:ec-mixed-add} and Figure~\ref{fig:solinas-vs-mont} summarize the exact synthesized counts:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
     \item \textbf{Versus Optimized Montgomery Jacobian ($13\mathrm{M}+6\mathrm{S}_{\mathrm{opt}}$):} Our Solinas+MODSQR circuit reduces $\AND$/$\CCZ$/$T$ count by \textbf{$36.23\%$}, reaction depth by \textbf{$52.38\%$} ($2.10\times$ faster critical path), total gates by \textbf{$52.71\%$}, and logical width by \textbf{261 qubits} ($5{,}120$ vs.\ $5{,}381$).
     \item \textbf{Versus Standard Montgomery Jacobian ($19\mathrm{M}$):} Savings reach \textbf{$42.88\%$ in $\CCZ$/$T$ count} and \textbf{$56.03\%$ in reaction depth} ($2.27\times$ faster).
-    \item \textbf{Versus Affine Solinas \code{EC\_ADD} (GCD inversion):} Removing the two $34n^2$ GCD inversions cuts $\CCZ$ per point addition by \textbf{$29.37\%$} ($4{,}292{,}204$ vs.\ $6{,}076{,}674$), explicitly trading $5{,}120$ vs.\ $1{,}868$ logical qubits.
+    \item \textbf{Versus Affine Solinas \code{ECADD} (GCD inversion):} Removing the two $34n^2$ GCD inversions cuts $\CCZ$ per point addition by \textbf{$29.37\%$} ($4{,}292{,}204$ vs.\ $6{,}076{,}674$), explicitly trading $5{,}120$ vs.\ $1{,}868$ logical qubits.
     \item \textbf{Consecutive $[k]G$ Chain Verification:} Executing the exact $21{,}622{,}196$-gate Solinas circuit iteratively from $[1]G$ across 7 consecutive additions ($+[3]G, +[5]G, +[11]G, +[29]G, +[101]G, +[257]G, +[65537]G \to [65{,}944]G$) matched the exact affine reference coordinates $(X_3/Z_3^2 \bmod p,\; Y_3/Z_3^3 \bmod p)$ bit-for-bit at all 7/7 steps with \code{ancilla\_dirty == 0} in $0.669\,\mathrm{s}$ total C11 runtime.
 \end{itemize}
 
@@ -427,7 +432,7 @@ Table~\ref{tab:ec-mixed-add} and Figure~\ref{fig:solinas-vs-mont} summarize the 
     width=0.48\textwidth,
     height=5.8cm,
     ylabel={$\AND / \CCZ$ Count ($\times 10^6$)},
-    symbolic x coords={MODMUL, MODSQR, EC\_ADD},
+    symbolic x coords={MODMUL, MODSQR, ECADD},
     xtick=data,
     xticklabels={\code{MODMUL\_256}, \code{MODSQR\_256}, \code{EC\_MIXED\_ADD}},
     xticklabel style={font=\scriptsize},
@@ -445,17 +450,17 @@ Table~\ref{tab:ec-mixed-add} and Figure~\ref{fig:solinas-vs-mont} summarize the 
 \addplot[fill=colSolinas, draw=colSolinas!80!black] coordinates {
     (MODMUL, 0.266) [0.27]
     (MODSQR, 0.136) [0.14]
-    (EC\_ADD, 4.292) [4.29]
+    (ECADD, 4.292) [4.29]
 };
 \addplot[fill=colMont, draw=colMont!80!black] coordinates {
     (MODMUL, 0.394) [0.39]
     (MODSQR, 0.264) [0.26]
-    (EC\_ADD, 6.730) [6.73]
+    (ECADD, 6.730) [6.73]
 };
 \legend{\secp{} Solinas, Generic Montgomery (Opt.)}
 \node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:MODMUL, 1.35) {$-32.5\%$};
 \node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:MODSQR, 1.15) {$-48.6\%$};
-\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:EC\_ADD, 7.65) {$-36.2\%$};
+\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:ECADD, 7.65) {$-36.2\%$};
 \end{axis}
 
 \begin{axis}[
@@ -467,7 +472,7 @@ Table~\ref{tab:ec-mixed-add} and Figure~\ref{fig:solinas-vs-mont} summarize the 
     width=0.48\textwidth,
     height=5.8cm,
     ylabel={Reaction Depth ($\times 10^6$)},
-    symbolic x coords={MODMUL, MODSQR, EC\_ADD},
+    symbolic x coords={MODMUL, MODSQR, ECADD},
     xtick=data,
     xticklabels={\code{MODMUL\_256}, \code{MODSQR\_256}, \code{EC\_MIXED\_ADD}},
     xticklabel style={font=\scriptsize},
@@ -485,17 +490,17 @@ Table~\ref{tab:ec-mixed-add} and Figure~\ref{fig:solinas-vs-mont} summarize the 
 \addplot[fill=colSolinas, draw=colSolinas!80!black] coordinates {
     (MODMUL, 0.272) [0.27]
     (MODSQR, 0.142) [0.14]
-    (EC\_ADD, 4.422) [4.42]
+    (ECADD, 4.422) [4.42]
 };
 \addplot[fill=colMont, draw=colMont!80!black] coordinates {
     (MODMUL, 0.527) [0.53]
     (MODSQR, 0.399) [0.40]
-    (EC\_ADD, 9.285) [9.29]
+    (ECADD, 9.285) [9.29]
 };
 \legend{\secp{} Solinas, Generic Montgomery (Opt.)}
 \node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:MODMUL, 1.65) {$-48.5\%$};
 \node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:MODSQR, 1.50) {$-64.4\%$};
-\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:EC\_ADD, 10.25) {$-52.4\%$};
+\node[font=\tiny\bfseries, text=colSolinas!90!black] at (axis cs:ECADD, 10.25) {$-52.4\%$};
 \end{axis}
 \end{tikzpicture}
 \caption{Apples-to-apples gate-level comparison between synthesized \secp{} Solinas circuits and optimized generic 256-bit Montgomery circuits over the identical Gidney-$\AND$ library. (a)~Non-Clifford $\AND$/$\CCZ$ counts; (b)~exact critical-path reaction depths ($2\times$ Gidney $T$-depth). Percentage annotations denote measured Solinas reductions.}
@@ -523,6 +528,7 @@ Table~\ref{tab:window-compression} summarizes the algebraic compression achieved
 \label{tab:window-compression}
 \setlength{\tabcolsep}{4pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}llrrrrrr@{}}
 \toprule
 Representation & Window & Bits/Win & Non-Zero Patterns & $\mu_6$-Cosets & $\pm 1$-Cosets & Comp.\ vs.\ Raw & EC Adds / 256b \\
@@ -537,6 +543,7 @@ Hexagonal $\tau$-NAF & $w_\tau = 3$ & 4.76 & 54 & 9 & 27 & $6.00\times$ & 54 \\
 Hexagonal $\tau$-NAF & $w_\tau = 5$ & 7.93 & 462 & 77 & 231 & $6.00\times$ & 33 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \subsection{Bit-Level QROM Synthesis and the $\beta$-Multiplication Trade-Off}
@@ -550,6 +557,7 @@ We synthesize Babbush et al.\ sawtooth Unary-Iteration QROM circuits~\cite{Babbu
 \label{tab:qrom}
 \setlength{\tabcolsep}{4pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 Synthesized QROM Circuit & Entries ($L$) & Addr ($a$) & Qubits (Anc) & $\mathsf{X}$ & $\CNOT$ & $\AND$ ($=\CCZ$) & Gidney-$T$ & Verified Addrs \\
@@ -561,6 +569,7 @@ Synthesized QROM Circuit & Entries ($L$) & Addr ($a$) & Qubits (Anc) & $\mathsf{
 \code{qrom\_1d\_generic\_w8\_128} (1D $w=8$)                & 128 & 7 & 526 (7) & 254 & 32,696 & 126 & 504 & 128/128 (0 dirty) \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \paragraph{Critical Engineering Trade-Off ($\beta$-Multiplication Elimination).}
@@ -582,6 +591,7 @@ To ensure our synthesized circuits are immediately inspectable and interoperable
 \label{tab:qasm-exports}
 \setlength{\tabcolsep}{3.5pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}llrrrrrrl@{}}
 \toprule
 Artifact File (\code{qasm\_exports/}) & Std. & Size & Lines & Qubits & \code{gate} Defs & Expanded Gates & $\AND$ ($=\CCZ$) & Verification \\
@@ -591,6 +601,7 @@ Artifact File (\code{qasm\_exports/}) & Std. & Size & Lines & Qubits & \code{gat
 \textbf{\code{ec\_mixed\_add\_jacobian\_256.qasm}} & \textbf{QASM 3.0} & \textbf{7.36\,MB} & \textbf{99,069} & \textbf{5,120} & \textbf{25} & \textbf{21,622,196} & \textbf{4,292,204} & \textbf{0 delta} (parse $0.716\,\mathrm{s}$) \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 Table~\ref{tab:qasm-exports} summarizes all three exported circuits:
@@ -652,6 +663,7 @@ Using SageMath~10.9, we simulated exact Fej\'er and Gaussian quantum phase-estim
 \label{tab:cross-scale}
 \setlength{\tabcolsep}{4pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}llrrrrrrrr@{}}
 \toprule
 Curve & Bits & $b$ & 1D Eker\aa{} $m_{\min}$ (Dim) & 1D Time & 2D GLV $m_{\min}$ (Dim) & 2D Time & 2D Half-$b$ $m_{\min}$ (Dim) & Half-$b$ Time & Success \\
@@ -662,6 +674,7 @@ Curve & Bits & $b$ & 1D Eker\aa{} $m_{\min}$ (Dim) & 1D Time & 2D GLV $m_{\min}$
 \textbf{\secp{}}    & \textbf{256} & \textbf{32} & \textbf{9 (11)} & \textbf{1.66\,ms} & \textbf{5 (13)} & \textbf{2.62\,ms} & \textbf{10 (23)} & \textbf{21.43\,ms} & \textbf{5/5 (100\%)} \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{table}[t]
@@ -670,6 +683,7 @@ Curve & Bits & $b$ & 1D Eker\aa{} $m_{\min}$ (Dim) & 1D Time & 2D GLV $m_{\min}$
 \label{tab:lattice-exp}
 \setlength{\tabcolsep}{4pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrrrrrl@{}}
 \toprule
 Architecture (256-bit \secp{}) & $b$ (bits) & Units ($U$) & EC Depth & Runs ($m_{\min}$) & Lattice Dim & Avg Time & Success & Algorithm \\
@@ -687,6 +701,7 @@ Architecture (256-bit \secp{}) & $b$ (bits) & Units ($U$) & EC Depth & Runs ($m_
 \textit{2D GLV-Regev (Honest Wall)} & \textit{12} & \textit{22} & \textit{7} & \textit{60} & \textit{104} & \textit{2,807\,ms} & \textit{0/2 (FAIL)} & \textit{BKZ-20 FAIL} \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 Two operational conclusions follow directly from Table~\ref{tab:lattice-exp}:
@@ -729,6 +744,7 @@ In the affine coordinate model ($2\,\mathrm{inv}_{\mathrm{GCD}} + 6\,\mathrm{mod
 \label{tab:sc-1e3}
 \setlength{\tabcolsep}{3.2pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
 Architecture (256-bit \secp{}, $p=10^{-3}$) & Log.\ Qubits & $d$ & Factories & Phys.\ Qubits & Runs ($m$) & Single-Run $T_{\mathrm{run}}$ & Total $T_{\mathrm{total}}$ \\
@@ -744,6 +760,7 @@ Generic 1D Regev ($b=16$, 32 Units) & 67,968 & 29 & 332 & 219.29M & 42 & 8.13\,m
 \textbf{\secp{} GLV-Solinas-Regev ($b=16$, 16 U.)} & \textbf{29,888} & \textbf{27} & 213 & \textbf{90.93M} & 42 & \textbf{5.18\,m} & \textbf{3.73\,h} \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{table}[t]
@@ -752,6 +769,7 @@ Generic 1D Regev ($b=16$, 32 Units) & 67,968 & 29 & 332 & 219.29M & 42 & 8.13\,m
 \label{tab:sc-sensitivity}
 \setlength{\tabcolsep}{3.5pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lccc@{}}
 \toprule
 Architecture & $p=10^{-4}$ ($\CCZ$): $d$ / Qubits / $T_{\mathrm{run}}$ / $T_{\mathrm{tot}}$ & $p=10^{-3}$ (15-to-1 $T$): $d$ / Qubits / $T_{\mathrm{run}}$ & $p=10^{-4}$ (15-to-1 $T$): $d$ / Qubits / $T_{\mathrm{run}}$ \\
@@ -772,6 +790,7 @@ Projective Shor (Mont., $w=4$) & 15 / 1.95M / 135.6\,m / 2.27\,h & \multicolumn{
 \textbf{Projective GLV-Regev ($b=16$)} & \textbf{13 / 21.24M / 4.39\,m / 3.12\,h} & \multicolumn{2}{c}{\textbf{$p=10^{-3}$: $d=27$ / 99.24M / 4.39\,m / 3.14\,h}} \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 Tables~\ref{tab:sc-1e3}--\ref{tab:sc-sensitivity} and the Pareto frontier in Figure~\ref{fig:pareto-frontier} highlight three decisive physical findings:
@@ -881,6 +900,7 @@ Using our concretely synthesized \code{EC\_MIXED\_ADD\_JACOBIAN\_256} + $2\times
 \label{tab:batch-1e3}
 \setlength{\tabcolsep}{3.1pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 Batch Architecture ($p=10^{-3}$) & $M{=}1$ ($T_{\mathrm{run}}$) & $M{=}16$ ($B^*$) & $M{=}256$ ($B^*$) & $M{=}4096$ ($B^*$) & $M{=}10^6$ ($B^*$, $T_{\mathrm{run}}$, $T/\mathrm{key}$) & Amort.\ \\
@@ -892,6 +912,7 @@ Batch Solinas-Eker\aa{} ($b_Q{=}32$) & 82.87 (38\,m) & 19.77 (16) & 16.57 (64) &
 \textbf{Batch GLV-Regev ($b{=}16$, 16 U.)} & 1,044.09 (6.6\,m) & 96.51 (16) & 40.39 (256) & 38.81 (1024) & \textbf{38.80} (1536, 290\,m, \textbf{8.15\,m}) & \textbf{$26.91\times$} \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{table}[t]
@@ -900,6 +921,7 @@ Batch Solinas-Eker\aa{} ($b_Q{=}32$) & 82.87 (38\,m) & 19.77 (16) & 16.57 (64) &
 \label{tab:batch-1e4}
 \setlength{\tabcolsep}{3.5pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 Batch Architecture ($p=10^{-4}$) & $M{=}1$ $\MQh$ & $M{=}10^6$ $\MQh$ & $B^*$ & $d$ & Phys.\ Q & $T_{\mathrm{run}}$ & $T/\mathrm{key}$ & Amort.\ / 100M-Q Days \\
@@ -911,6 +933,7 @@ Batch Solinas-Eker\aa{} ($b_Q{=}32$) & 17.87 & 3.85 & 128 & 15 & 3.66M & 786\,m 
 \textbf{Batch GLV-Regev ($b{=}16$, 16 U.)} & 266.05 & 8.13 & 1,536 & 15 & 60.04M & 290\,m & \textbf{8.13\,m} & \textbf{$32.71\times$} / 5,644\,d \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{figure}[t]
@@ -1036,6 +1059,7 @@ To translate spacetime volume into concrete operational timelines for a large-sc
 \label{tab:cluster-100m}
 \setlength{\tabcolsep}{3.5pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 & \multicolumn{4}{c}{$p_{\mathrm{phys}} = 10^{-3}$} & \multicolumn{4}{c}{$p_{\mathrm{phys}} = 10^{-4}$} \\
@@ -1049,6 +1073,7 @@ Batch GLV-Regev ($b{=}32$, 8 U.)     & 119.65M & 1 & \textbf{55.3\,m} & 11,133\,
 Batch GLV-Regev ($b{=}16$, 16 U.)    & 285.65M & 1 & 290\,m & 5,659\,d & 60.04M & 1 & 290\,m & 5,644\,d \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 % ==============================================================================

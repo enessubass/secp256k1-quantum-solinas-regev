@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/enessubass/secp256k1-quantum-solinas-regev/actions/workflows/ci.yml/badge.svg)](https://github.com/enessubass/secp256k1-quantum-solinas-regev/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg) ![OpenQASM](https://img.shields.io/badge/OpenQASM-2.0%20%26%203.0-blueviolet.svg) ![Ancilla Dirty](https://img.shields.io/badge/Ancilla%20Dirty-0%20(100%25%20Garbage--Free)-brightgreen.svg) ![C11](https://img.shields.io/badge/Simulator-C11%20Bit--Sliced-orange.svg)
 
-**Author:** [Enes Subas](https://github.com/enessubass) | **Repository:** `enessubass/secp256k1-quantum-solinas-regev` | **Paper:** [`paper/paper.tex`](paper/paper.tex)
+**Author:** [Enes Subas](https://github.com/enessubass) | **Repository:** `enessubass/secp256k1-quantum-solinas-regev` | **Paper:** [`paper.pdf`](paper/paper.pdf) / [`paper.tex`](paper/paper.tex)
 
 
 This standalone, MIT-licensed artifact accompanies the paper:

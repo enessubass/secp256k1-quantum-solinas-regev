@@ -1,6 +1,6 @@
 # Bit-Level Verified Reversible Solinas Arithmetic & Full 256-Bit `secp256k1` Quantum EC Artifact
 
-![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg) ![OpenQASM](https://img.shields.io/badge/OpenQASM-2.0%20%26%203.0-blueviolet.svg) ![Ancilla Dirty](https://img.shields.io/badge/Ancilla%20Dirty-0%20(100%25%20Garbage--Free)-brightgreen.svg) ![C11](https://img.shields.io/badge/Simulator-C11%20Bit--Sliced-orange.svg)
+[![CI](https://github.com/enessubass/secp256k1-quantum-solinas-regev/actions/workflows/ci.yml/badge.svg)](https://github.com/enessubass/secp256k1-quantum-solinas-regev/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg) ![OpenQASM](https://img.shields.io/badge/OpenQASM-2.0%20%26%203.0-blueviolet.svg) ![Ancilla Dirty](https://img.shields.io/badge/Ancilla%20Dirty-0%20(100%25%20Garbage--Free)-brightgreen.svg) ![C11](https://img.shields.io/badge/Simulator-C11%20Bit--Sliced-orange.svg)
 
 **Author:** [Enes Subas](https://github.com/enessubass) | **Repository:** `enessubass/secp256k1-quantum-solinas-regev` | **Paper:** [`paper/paper.tex`](paper/paper.tex)
 
@@ -94,7 +94,7 @@ If you use this artifact or build upon these results, please cite:
 ```bibtex
 @misc{subas2026quantumsecp256k1,
   author       = {Enes Subas},
-  title        = {Bit-Level Verified Reversible Solinas Arithmetic, Hexagonal mu_6-QROM, and Full 256-Bit Elliptic Curve Point Addition for Quantum Cryptanalysis of secp256k1},
+  title        = {Bit-Level Verified Reversible {Solinas} Arithmetic, Hexagonal {$\mu_6$-QROM}, and Full 256-Bit Elliptic Curve Point Addition for Quantum Cryptanalysis of {secp256k1}},
   year         = {2026},
   howpublished = {GitHub Repository and Preprint},
   url          = {https://github.com/enessubass/secp256k1-quantum-solinas-regev}

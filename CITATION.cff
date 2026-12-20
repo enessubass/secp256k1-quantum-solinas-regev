@@ -7,10 +7,11 @@ authors:
     given-names: "Enes"
     alias: "enessubass"
 repository-code: "https://github.com/enessubass/secp256k1-quantum-solinas-regev"
-url: "https://github.com/enessubass/secp256k1-quantum-solinas-regev"
+url: "https://doi.org/10.5281/zenodo.25451004"
+doi: "10.5281/zenodo.25451004"
 license: MIT
 version: "1.0.0"
-date-released: "2026-12-07"
+date-released: "2026-12-20"
 keywords:
   - "quantum-computing"
   - "secp256k1"

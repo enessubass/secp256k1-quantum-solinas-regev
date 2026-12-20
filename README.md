@@ -1,8 +1,8 @@
 # Bit-Level Verified Reversible Solinas Arithmetic & Full 256-Bit `secp256k1` Quantum EC Artifact
 
-[![CI](https://github.com/enessubass/secp256k1-quantum-solinas-regev/actions/workflows/ci.yml/badge.svg)](https://github.com/enessubass/secp256k1-quantum-solinas-regev/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg) ![OpenQASM](https://img.shields.io/badge/OpenQASM-2.0%20%26%203.0-blueviolet.svg) ![Ancilla Dirty](https://img.shields.io/badge/Ancilla%20Dirty-0%20(100%25%20Garbage--Free)-brightgreen.svg) ![C11](https://img.shields.io/badge/Simulator-C11%20Bit--Sliced-orange.svg)
+[![CI](https://github.com/enessubass/secp256k1-quantum-solinas-regev/actions/workflows/ci.yml/badge.svg)](https://github.com/enessubass/secp256k1-quantum-solinas-regev/actions/workflows/ci.yml) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25451004.svg)](https://doi.org/10.5281/zenodo.25451004) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg) ![OpenQASM](https://img.shields.io/badge/OpenQASM-2.0%20%26%203.0-blueviolet.svg) ![Ancilla Dirty](https://img.shields.io/badge/Ancilla%20Dirty-0%20(100%25%20Garbage--Free)-brightgreen.svg) ![C11](https://img.shields.io/badge/Simulator-C11%20Bit--Sliced-orange.svg)
 
-**Author:** [Enes Subas](https://github.com/enessubass) | **Repository:** `enessubass/secp256k1-quantum-solinas-regev` | **Paper:** [`paper.pdf`](paper/paper.pdf) / [`paper.tex`](paper/paper.tex)
+**Author:** [Enes Subas](https://github.com/enessubass) · **DOI:** [`10.5281/zenodo.25451004`](https://doi.org/10.5281/zenodo.25451004) · **Paper:** [`paper.pdf`](paper/paper.pdf) / [`paper.tex`](paper/paper.tex) · **License:** [MIT](LICENSE)
 
 
 This standalone, MIT-licensed artifact accompanies the paper:

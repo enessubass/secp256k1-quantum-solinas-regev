@@ -115,10 +115,10 @@ Despite these advances, two critical gaps remain in the concrete cryptanalysis o
     \item \textbf{Lack of End-to-End Surface-Code and Multi-Target Evaluation of GLV-Solinas-Regev:} It has remained unquantified how \secp{}'s Solinas prime, 2D GLV endomorphism, and $\mu_6$ symmetry compose under realistic rotated surface-code parameters~\cite{Litinski2019,GidneyEkera2021}---measuring physical qubits, code distance $d$, magic-state factory allocation, single-run coherence time, total wall-clock time, classical BKZ limits, and multi-target amortization ($M = 1 \to 10^6$).
 \end{enumerate}
 
-\subsection{Zero-Illusion Engineering Methodology}
+\subsection{Verification Methodology}
 \label{sec:zero-illusion}
 
-We adopt a strict \emph{Zero-Illusion} methodology throughout this paper:
+We adopt a strict \emph{bit-exact} methodology throughout this paper:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
     \item \textbf{Concrete Gate-List Synthesis:} Every arithmetic primitive, QROM table, and full 256-bit elliptic curve addition circuit is materialized as an explicit gate sequence over $\{\mathsf{X}, \CNOT, \CCX, \AND, \ANDdag\}$ in a 64-bit packed C11 buffer (\code{fast\_gate\_sim.c}). All uncomputation steps are explicitly emitted as exact reverse gate sequences rather than approximated by a $2\times$ multiplier.
     \item \textbf{Strict Runtime Verification:} Every synthesized circuit is executed gate-by-gate via bit-sliced simulation on 128 boundary/random 256-bit field inputs, all $2^a$ QROM addresses, or 32 real \secp{} point pairs plus a 7-step consecutive $[k]G$ chain. The simulator asserts on every single gate that every $\AND$ targets a strictly zero qubit ($t = 0$), every $\ANDdag$ targets $t = c_1 \land c_2$, input registers remain untouched, and every ancilla qubit returns identically to $\ket{0}$ (\code{ancilla\_dirty == 0}).

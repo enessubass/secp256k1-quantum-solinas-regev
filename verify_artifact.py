@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from batch_quantum_regev import run_batch_quantum_regev_analysis
-from ec_reversible_circuit import run_yol3_circuit_benchmarks
+from ec_reversible_circuit import run_circuit_benchmarks
 from qasm_exporter import run_all_qasm_exports_and_validations
 
 OUT_DIR = Path(__file__).resolve().parent
@@ -28,7 +28,7 @@ OUT_DIR = Path(__file__).resolve().parent
 def main() -> None:
     t0 = time.perf_counter()
     print("[1/3] Synthesizing & C11 bit-simulating 256-bit SOLINAS_MODSQR_256 and EC_MIXED_ADD_JACOBIAN_256...")
-    circuit_res = run_yol3_circuit_benchmarks(num_arith_samples=128, num_ec_pairs=32, chain_len=8)
+    circuit_res = run_circuit_benchmarks(num_arith_samples=128, num_ec_pairs=32, chain_len=8)
     print(f"      PASS ({circuit_res['total_runtime_s']} s) — all 256-bit blocks, 32 EC pairs, and 7-step [k]G chain verified (ancilla_dirty=0).")
 
     print("[2/3] Exporting & independently parsing OpenQASM 2.0 / 3.0 circuits...")

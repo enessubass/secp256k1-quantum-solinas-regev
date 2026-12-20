@@ -387,9 +387,9 @@ def run_batch_quantum_regev_analysis(circuit_metrics: Dict[str, Any]) -> Dict[st
 
 if __name__ == "__main__":
     import json
-    from ec_reversible_circuit import run_yol3_circuit_benchmarks
+    from ec_reversible_circuit import run_circuit_benchmarks
 
-    circ_res = run_yol3_circuit_benchmarks(num_arith_samples=128, num_ec_pairs=32, chain_len=8)
+    circ_res = run_circuit_benchmarks(num_arith_samples=128, num_ec_pairs=32, chain_len=8)
     batch_res = run_batch_quantum_regev_analysis(circ_res)
 
     for p_tag in ("p1e-3", "p1e-4"):

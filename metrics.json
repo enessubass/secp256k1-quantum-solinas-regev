@@ -12,7 +12,7 @@
     "qasm2_qrom_22_valid_and_all_32_addrs_passed": true,
     "qasm3_ec_mixed_add_256_valid_and_exact_21622196_gates": true
   },
-  "total_pipeline_runtime_s": 6.999,
+  "total_pipeline_runtime_s": 6.861,
   "deliverable_1_circuits": {
     "blocks": {
       "mod_add_secp256k1": {
@@ -37,7 +37,7 @@
         },
         "verified_samples": 128,
         "ancilla_dirty": 0,
-        "runtime_s": 0.195
+        "runtime_s": 0.17
       },
       "mod_sub_secp256k1": {
         "metrics": {
@@ -216,7 +216,7 @@
         },
         "verified_secp256k1_pairs": 32,
         "ancilla_dirty": 0,
-        "synthesis_s": 0.616,
+        "synthesis_s": 0.611,
         "simulation_s": 0.039
       },
       "cec_mixed_add_jacobian_256_solinas": {
@@ -245,8 +245,8 @@
         },
         "verified_secp256k1_pairs": 32,
         "ancilla_dirty": 0,
-        "synthesis_s": 0.744,
-        "simulation_s": 0.05
+        "synthesis_s": 0.701,
+        "simulation_s": 0.045
       },
       "ec_mixed_add_jacobian_256_montgomery_opt_sqr": {
         "metrics": {
@@ -274,8 +274,8 @@
         },
         "verified_secp256k1_pairs": 32,
         "ancilla_dirty": 0,
-        "synthesis_s": 1.18,
-        "simulation_s": 0.092
+        "synthesis_s": 1.166,
+        "simulation_s": 0.081
       },
       "ec_mixed_add_jacobian_256_montgomery_naive": {
         "metrics": {
@@ -303,8 +303,8 @@
         },
         "verified_secp256k1_pairs": 32,
         "ancilla_dirty": 0,
-        "synthesis_s": 1.263,
-        "simulation_s": 0.077
+        "synthesis_s": 1.236,
+        "simulation_s": 0.079
       }
     },
     "chain_verification": {
@@ -312,7 +312,7 @@
       "final_cumulative_scalar": 65944,
       "all_steps_matched": true,
       "all_ancilla_dirty_zero": true,
-      "runtime_s": 0.211,
+      "runtime_s": 0.212,
       "steps": [
         {
           "step": 1,
@@ -379,14 +379,14 @@
       "solinas_total_qubits": 5120,
       "mont_opt_sqr_total_qubits": 5381,
       "mont_naive_total_qubits": 5380,
-      "saving_vs_hat3_affine_solinas_ec_add_pct": 29.37
+      "saving_vs_affine_solinas_ec_add_pct": 29.37
     },
-    "total_runtime_s": 5.746
+    "total_runtime_s": 5.619
   },
   "deliverable_2_qasm_exports": {
     "solinas_modmul_w16_qasm2": {
       "export": {
-        "path": "/Users/roottoor/Documents/New project/secp256k1_yayin_paketi_2026/paper3_quantum_solinas_ec_regev/artifact/qasm_exports/solinas_modmul_w16.qasm",
+        "path": "/Users/roottoor/Documents/New project/secp256k1_yayin_paketi_2026/github_repos/secp256k1-quantum-solinas-regev/qasm_exports/solinas_modmul_w16.qasm",
         "size_bytes": 119456,
         "line_count": 5938,
         "num_qubits": 112
@@ -410,7 +410,7 @@
         "expanded_total_gates": 5932,
         "expanded_ccz_count": 1150,
         "expanded_gidney_T_count": 4600,
-        "parse_time_s": 0.015
+        "parse_time_s": 0.016
       },
       "exact_match_with_synthesizer": true,
       "qasm_bit_simulation_samples": 256,
@@ -419,7 +419,7 @@
     },
     "qrom_mu6_tau_naf_22_qasm2": {
       "export": {
-        "path": "/Users/roottoor/Documents/New project/secp256k1_yayin_paketi_2026/paper3_quantum_solinas_ec_regev/artifact/qasm_exports/qrom_mu6_tau_naf_22.qasm",
+        "path": "/Users/roottoor/Documents/New project/secp256k1_yayin_paketi_2026/github_repos/secp256k1-quantum-solinas-regev/qasm_exports/qrom_mu6_tau_naf_22.qasm",
         "size_bytes": 104780,
         "line_count": 5852,
         "num_qubits": 522
@@ -451,7 +451,7 @@
     },
     "ec_mixed_add_jacobian_256_qasm3": {
       "export": {
-        "path": "/Users/roottoor/Documents/New project/secp256k1_yayin_paketi_2026/paper3_quantum_solinas_ec_regev/artifact/qasm_exports/ec_mixed_add_jacobian_256.qasm",
+        "path": "/Users/roottoor/Documents/New project/secp256k1_yayin_paketi_2026/github_repos/secp256k1-quantum-solinas-regev/qasm_exports/ec_mixed_add_jacobian_256.qasm",
         "size_bytes": 7719675,
         "size_mb": 7.362,
         "line_count": 99069,

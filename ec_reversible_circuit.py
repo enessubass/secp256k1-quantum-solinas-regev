@@ -1562,7 +1562,7 @@ def emit_unary_iteration_qrom(
 # ==============================================================================
 # ANA SENTEZ VE BİT-BİT DOĞRULAMA SÜİTİ (TESLİMAT 1)
 # ==============================================================================
-def run_yol3_circuit_benchmarks(
+def run_circuit_benchmarks(
     num_arith_samples: int = 128,
     num_ec_pairs: int = 32,
     chain_len: int = 8,
@@ -1979,7 +1979,7 @@ def run_yol3_circuit_benchmarks(
         "solinas_total_qubits": ms["total_qubits"],
         "mont_opt_sqr_total_qubits": m_opt["total_qubits"],
         "mont_naive_total_qubits": m_nav["total_qubits"],
-        "saving_vs_hat3_affine_solinas_ec_add_pct": round((1.0 - ms["ccz_count"] / 6_076_674) * 100.0, 2),
+        "saving_vs_affine_solinas_ec_add_pct": round((1.0 - ms["ccz_count"] / 6_076_674) * 100.0, 2),
     }
 
     out["total_runtime_s"] = round(time.perf_counter() - t_all, 3)
@@ -1989,7 +1989,7 @@ def run_yol3_circuit_benchmarks(
 if __name__ == "__main__":
     import json
 
-    res = run_yol3_circuit_benchmarks(num_arith_samples=128, num_ec_pairs=32, chain_len=8)
+    res = run_circuit_benchmarks(num_arith_samples=128, num_ec_pairs=32, chain_len=8)
     print("=== SOLINAS_MODSQR_256 vs SOLINAS_MODMUL_256 ===")
     for k in ("solinas_modmul_256", "solinas_modsqr_256", "montgomery_modmul_256_generic", "montgomery_modsqr_256_generic"):
         m = res["blocks"][k]["metrics"]
